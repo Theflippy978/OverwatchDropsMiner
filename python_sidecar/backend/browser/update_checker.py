@@ -5,6 +5,8 @@ import math
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from datetime import datetime
+from email.message import Message
 from typing import Any
 
 # 检查结果的四种状态。**它们必须互相可区分** —— 历史上这里只有一个
@@ -299,6 +301,28 @@ def check_latest_release(
     return outcome
 
 
+def _format_rate_limit_reset(headers: Message | None) -> str:
+    """把 GitHub 403 响应头 X-RateLimit-Reset（Unix 秒）格式化成「HH:MM」。
+
+    取本地时区：恢复时刻是给用户看的「几点能再查」，UTC 时刻对挂宝用户无意义。
+    返回空串表示拿不到可用值（响应头缺失、非整数、非正数）—— 调用方据此退回
+    纯状态码文案。故意不抛异常：这条路径的产物只是 detail 的补充信息，
+    解析失败不该让限流结论本身丢失。
+    """
+    if headers is None:
+        return ""
+    raw = headers.get("X-RateLimit-Reset")
+    if not raw:
+        return ""
+    try:
+        seconds = int(raw)
+    except ValueError:
+        return ""
+    if seconds <= 0:
+        return ""
+    return datetime.fromtimestamp(seconds).strftime("%H:%M")
+
+
 def _request_latest_release(
     *,
     app_version: str,
@@ -333,9 +357,16 @@ def _request_latest_release(
             message = FAILURE_MESSAGES["http_404"]
         else:
             message = FAILURE_MESSAGES["http_other"]
-        return UpdateCheckOutcome(
-            STATUS_FAILED, message=message, detail=f"GitHub 返回 HTTP {exc.code}"
-        )
+        detail = f"GitHub 返回 HTTP {exc.code}"
+        if exc.code == 403:
+            # 限流是可等待的失败：GitHub 在 403 响应头里给出配额恢复时刻
+            # （X-RateLimit-Reset，Unix 秒）。写进 detail 让用户知道「几点能再查」，
+            # 而不是对着「被限流」干等。响应头缺失（代理/镜像吞头）或值非法时
+            # 退回纯状态码文案 —— 限流结论本身不受影响。
+            reset = _format_rate_limit_reset(exc.headers)
+            if reset:
+                detail = f"GitHub 返回 HTTP 403（配额将于 {reset} 恢复）"
+        return UpdateCheckOutcome(STATUS_FAILED, message=message, detail=detail)
     except TimeoutError:
         return UpdateCheckOutcome(
             STATUS_FAILED,

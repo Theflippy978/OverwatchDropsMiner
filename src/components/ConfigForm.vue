@@ -6,6 +6,7 @@ import { LoaderCircle } from "lucide-vue-next";
 import { useConfigStore, TaskIdsAlteredError } from "@/stores/config";
 import { useAccountsStore } from "@/stores/accounts";
 import { useTimedNotice } from "@/lib/notice";
+import { showCapsuleNotice } from "@/lib/capsule";
 import { formatIpcError } from "@/lib/ipc-error";
 import {
   MAX_THREAD_COUNT,
@@ -48,15 +49,17 @@ const disableTaskNotify = computed({
 });
 
 const testing = ref(false);
-/** 「测试通知」的结果反馈位。3 秒自动消失，见 useTimedNotice 的注释。 */
-const {
-  text: testResult,
-  show: showTestResult,
-  clear: clearTestResult,
-} = useTimedNotice();
 
-/** 详细日志开关的即时生效失败原因。复选框下方就地展示，
-    不用 saveNotice —— 那是「保存配置」的反馈位，两件事混在一起会互相覆盖。 */
+/** 操作结果上标题栏胶囊（App.vue 注入的全局总线）。
+ *  保存/导入/导出、测试通知、自动获取的成败都走它：这些反馈原先挂在卡内，
+ *  出现/消失会把卡片高度顶来顶去、并挤压下方日志卡；且用户视线在别处时
+ *  完全错过。胶囊常驻标题栏、横向居中，是这类一次性反馈的唯一落点。
+ *  App 是本组件的唯一挂载者，inject 必命中，故用非空断言。 */
+const capsule = showCapsuleNotice;
+
+/** 详细日志开关的即时生效失败原因。复选框下方就地展示：
+    它紧贴被点的复选框，是「这次点击没生效」的唯一就近线索，
+    上胶囊会让因果距离变远（用户 2026-10-17 只要求搬操作结果类提示）。 */
 const {
   text: verboseError,
   show: showVerboseError,
@@ -80,7 +83,6 @@ function onVerboseModelValue(v: boolean | "indeterminate") {
 
 async function handleTest() {
   testing.value = true;
-  clearTestResult();
   try {
     // 必须透传当前输入框里的 URL：后端 send_notification 在缺省时会回落到
     // 上次 save_config 落盘的 notify_urls，测的就不是用户刚填的内容。
@@ -89,7 +91,7 @@ async function handleTest() {
       .map((s) => s.trim())
       .filter(Boolean);
     if (urls.length === 0) {
-      showTestResult("请先填写通知 URL", true);
+      capsule("请填通知 URL", true);
       return;
     }
     const ok = await invoke<boolean>("send_notification", {
@@ -99,9 +101,9 @@ async function handleTest() {
     });
     // 成败由文案本身决定（「已发送」是唯一的成功文案），
     // 所以颜色仍按文案判断，不额外维护一个 isError
-    showTestResult(ok ? "已发送" : "发送失败，请检查通知 URL", !ok);
+    capsule(ok ? "通知已发送" : "通知发送失败", !ok);
   } catch (e) {
-    showTestResult(formatIpcError(e, "发送失败"), true);
+    capsule("通知发送失败", true, formatIpcError(e, "发送失败"));
   } finally {
     testing.value = false;
   }
@@ -143,19 +145,6 @@ const intervalLimitTooltip = computed(
     `查询间隔取值 ${TASK_QUERY_INTERVAL_MIN_SECONDS}–${TASK_QUERY_INTERVAL_MAX_SECONDS} 秒，` +
     `默认 ${TASK_QUERY_INTERVAL_DEFAULT_SECONDS}。多久向 B 站查一次任务进度。`,
 );
-const {
-  text: fetchError,
-  show: showFetchError,
-  clear: clearFetchError,
-} = useTimedNotice();
-/** 保存 / 导入 / 导出三个操作共用一条反馈位。
-    isError 除了决定配色，还区分「已落盘但内容变了」这种中间态。 */
-const {
-  text: saveNotice,
-  isError: saveNoticeError,
-  show: showSaveNotice,
-  clear: clearSaveNotice,
-} = useTimedNotice();
 const showGroupDialog = ref(false);
 const pendingGroups = ref<TaskGroup[]>([]);
 const selectedGroupIndex = ref(0);
@@ -199,22 +188,23 @@ const busy = ref<null | "save" | "import" | "export">(null);
 async function handleSave() {
   if (busy.value) return;
   busy.value = "save";
-  clearSaveNotice();
   try {
     await configStore.save();
-    showSaveNotice("配置已保存", false);
+    capsule("配置已保存", false);
   } catch (e) {
     // 任务 ID 集合被后端改写属于「已落盘但内容变了」，不是保存失败：
     // 措辞必须区分，否则用户会反复点保存试图「修好」一个并不存在的问题。
     if (e instanceof TaskIdsAlteredError) {
-      showSaveNotice(
+      capsule(
+        "配置已保存但已改动",
+        true,
         "配置已保存，但任务 ID 与提交的不一致，已按后端实际落盘的值填回：" +
-        `${e.saved || "（空）"}`,
-        true
+          `${e.saved || "（空）"}`,
       );
       return;
     }
-    showSaveNotice(formatIpcError(e), true);
+    const full = formatIpcError(e);
+    capsule("配置保存失败", true, full);
   } finally {
     busy.value = null;
   }
@@ -223,7 +213,6 @@ async function handleSave() {
 async function handleExport() {
   if (busy.value) return;
   busy.value = "export";
-  clearSaveNotice();
   try {
     const filePath = await save({
       defaultPath: "config.json",
@@ -231,9 +220,9 @@ async function handleExport() {
     });
     if (!filePath) return;
     await invoke("export_config", { path: filePath });
-    showSaveNotice("配置已导出", false);
+    capsule("配置已导出", false);
   } catch (e) {
-    showSaveNotice(formatIpcError(e, "导出配置失败"), true);
+    capsule("配置导出失败", true, formatIpcError(e, "导出配置失败"));
   } finally {
     busy.value = null;
   }
@@ -242,7 +231,6 @@ async function handleExport() {
 async function handleImport() {
   if (busy.value) return;
   busy.value = "import";
-  clearSaveNotice();
   try {
     const filePath = await open({
       multiple: false,
@@ -251,9 +239,9 @@ async function handleImport() {
     if (!filePath || typeof filePath !== "string") return;
     await invoke("import_config", { path: filePath });
     await configStore.load();
-    showSaveNotice("配置已导入", false);
+    capsule("配置已导入", false);
   } catch (e) {
-    showSaveNotice(formatIpcError(e, "导入配置失败"), true);
+    capsule("配置导入失败", true, formatIpcError(e, "导入配置失败"));
   } finally {
     busy.value = null;
   }
@@ -279,7 +267,7 @@ function applyGroups(groups: TaskGroup[], roomId: number | null | undefined) {
   // 解析失败时不动 rooms_text —— 原实现先覆盖房间号再判空，会在失败路径
   // 也把用户的多房间配置冲掉。
   if (groups.length === 0) {
-    showFetchError("未解析到掉宝任务分组", true);
+    capsule("未解析到任务组", true, "未从直播间页面解析到掉宝任务分组");
     return;
   }
   if (roomId && roomId > 0) {
@@ -313,7 +301,7 @@ function confirmGroupSelection() {
 
 async function handleFetchRoom() {
   if (fetchingRoom.value || fetchingTasks.value) {
-    showFetchError("已有一个浏览器自动获取任务在进行中，请先完成或关闭主窗口重试。", true);
+    capsule("自动获取进行中", true, "已有一个浏览器自动获取任务在进行中，请先完成或关闭主窗口重试");
     return;
   }
   showConfirmAction(
@@ -334,12 +322,12 @@ async function handleFetchRoom() {
 
 async function handleFetchTaskIdsMode1() {
   if (fetchingTasks.value || fetchingRoom.value) {
-    showFetchError("已有一个浏览器自动获取任务在进行中，请先完成或关闭主窗口重试。", true);
+    capsule("自动获取进行中", true, "已有一个浏览器自动获取任务在进行中，请先完成或关闭主窗口重试");
     return;
   }
   const roomId = firstRoomId();
   if (!roomId) {
-    showFetchError("请先填写房间号，或用「自动获取」捕获当前直播间", true);
+    capsule("请先填房间号", true, "请先填写房间号，或用「自动跳转」捕获当前直播间");
     return;
   }
   showConfirmAction(
@@ -354,7 +342,7 @@ async function handleFetchTaskIdsMode1() {
 
 async function handleFetchTaskIdsMode2() {
   if (fetchingTasks.value || fetchingRoom.value) {
-    showFetchError("已有一个浏览器自动获取任务在进行中，请先完成或关闭主窗口重试。", true);
+    capsule("自动获取进行中", true, "已有一个浏览器自动获取任务在进行中，请先完成或关闭主窗口重试");
     return;
   }
   showConfirmAction(
@@ -388,7 +376,7 @@ async function handleConfirm() {
   try {
     await cb();
   } catch (e) {
-    showFetchError(formatIpcError(e, "操作失败"), true);
+    capsule("操作失败", true, formatIpcError(e));
   }
 }
 
@@ -412,7 +400,7 @@ async function showBrowserPicker() {
     // 用户只看到转圈 2 分钟后一句超时，真正的错误信息永不出现。
     if (result.available.length === 0) {
       pendingAction.value = null;
-      showFetchError("未检测到受支持的浏览器（Edge / Chrome / Firefox），请手动填写", true);
+      capsule("未检测到浏览器", true, "未检测到受支持的浏览器（Edge / Chrome / Firefox），请手动填写");
       return;
     }
     if (result.available.length === 1) {
@@ -422,7 +410,7 @@ async function showBrowserPicker() {
     showBrowserDialog.value = true;
   } catch (e) {
     pendingAction.value = null;
-    showFetchError(formatIpcError(e, "检测浏览器失败"), true);
+    capsule("检测浏览器失败", true, formatIpcError(e, "检测浏览器失败"));
   }
 }
 
@@ -440,7 +428,6 @@ async function executePendingAction(browser: string) {
 
 async function executeFetchRoom(browser: string) {
   fetchingRoom.value = true;
-  clearFetchError();
   try {
     const result = await invoke<{ room_id: number }>("auto_fetch_room_id", { browser });
     // 追加而非整体覆盖：自动捕获到的只是「当前浏览器所在的那个直播间」，
@@ -455,7 +442,7 @@ async function executeFetchRoom(browser: string) {
         rooms.length > 0 ? `${rooms.join(",")},${captured}` : captured;
     }
   } catch (e) {
-    showFetchError(formatIpcError(e, "自动跳转房间号失败"), true);
+    capsule("房间号获取失败", true, formatIpcError(e, "自动跳转房间号失败"));
   } finally {
     fetchingRoom.value = false;
   }
@@ -463,7 +450,6 @@ async function executeFetchRoom(browser: string) {
 
 async function executeFetchTaskIdsMode1(browser: string) {
   fetchingTasks.value = true;
-  clearFetchError();
   try {
     const result = await invoke<{ room_id: number; groups: TaskGroup[] }>(
       "auto_fetch_task_ids",
@@ -471,7 +457,7 @@ async function executeFetchTaskIdsMode1(browser: string) {
     );
     applyGroups(result.groups, result.room_id);
   } catch (e) {
-    showFetchError(formatIpcError(e, "自动获取模式1失败"), true);
+    capsule("模式1获取失败", true, formatIpcError(e, "自动获取模式1失败"));
   } finally {
     fetchingTasks.value = false;
   }
@@ -479,7 +465,6 @@ async function executeFetchTaskIdsMode1(browser: string) {
 
 async function executeFetchTaskIdsMode2(browser: string) {
   fetchingTasks.value = true;
-  clearFetchError();
   try {
     const result = await invoke<{
       room_id: number | null;
@@ -487,7 +472,7 @@ async function executeFetchTaskIdsMode2(browser: string) {
     }>("auto_fetch_task_ids_mode2", { roomId: firstRoomId() || null, browser });
     applyGroups(result.groups, result.room_id);
   } catch (e) {
-    showFetchError(formatIpcError(e, "自动获取模式2失败"), true);
+    capsule("模式2获取失败", true, formatIpcError(e, "自动获取模式2失败"));
   } finally {
     fetchingTasks.value = false;
   }
@@ -814,31 +799,9 @@ function cancelBrowserPicker() {
           </Button>
         </div>
 
-        <!-- 提示与错误。role="alert" 不能省：自动获取失败是异步发生的，
-             没有它屏幕阅读器不会播报，用户只会看到配置悄悄没填上 -->
-        <p
-          v-if="fetchError"
-          class="break-all rounded-md bg-signal-danger/10 px-2.5 py-1.5 text-xs text-signal-danger"
-          role="alert"
-        >
-          {{ fetchError }}
-        </p>
-        <p
-          v-if="saveNotice"
-          class="notice-appear break-all rounded-md px-2.5 py-1.5 text-xs"
-          :class="saveNoticeError ? 'bg-signal-danger/10 text-signal-danger' : 'bg-signal-success/10 text-signal-success'"
-          role="status"
-        >
-          {{ saveNotice }}
-        </p>
-        <p
-          v-if="testResult"
-          class="notice-appear break-all rounded-md px-2.5 py-1.5 text-xs"
-          :class="testResult === '已发送' ? 'bg-signal-success/10 text-signal-success' : 'bg-signal-danger/10 text-signal-danger'"
-          role="status"
-        >
-          {{ testResult }}
-        </p>
+        <!-- 操作结果提示已上标题栏胶囊（见 capsule 注入处），卡内不再留提示位：
+             内联块的出现/消失会顶动卡片高度并挤压下方日志卡。
+             读屏通道没有丢：胶囊自带 role="status" + aria-live="polite"。 -->
         <p class="text-xs leading-relaxed text-muted-foreground">
           模式1：纯 HTTP 抓取直播间页面（需先填房间号）；模式2：浏览器嗅探（自动同时获取房间号）
         </p>

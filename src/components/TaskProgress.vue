@@ -69,18 +69,9 @@ const {
   clear: clearActionError,
 } = useTimedNotice();
 
-/** store 侧**过程提示**的独立通道（见下方 storeHint 的 watch）。
- *
- *  **必须与 actionError 分开，不能共用一个 useTimedNotice**：共用时
- *  hint 会顶掉 error —— 实测「自动领取失败（红）」显示后，下一轮刷新写
- *  `hint="检测到任务完成，正在自动领取奖励..."` 会把它覆盖成中性色，
- *  且停留时长被从 ERROR_NOTICE_AUTO_HIDE_MS(10s) 重置为 3s。
- *  用户因此看不到真正的失败原因，而错误提示延长到 10s 本就是为了
- *  「来得及看」。
- *
- *  拆开后两条提示各自计时、互不重置；模板里按「error 优先」显示
- *  （两者都有时只显示 error），见模板中的 `actionError || actionHint`。 */
-const { text: actionHint, show: showActionHint, clear: clearActionHint } = useTimedNotice();
+/** store 侧的过程提示（「已排队下一次刷新」「领取结果」）已改走运行日志
+ *  （tasks.ts 的 logLines，用户 2026-10-17）：多行文本在卡底部渲染会顶高
+ *  卡片、挤压日志卡，且消失后不可回看。本组件不再订阅任何 hint 通道。 */
 
 /** 掉宝进度补间的时长与缓动。
  *
@@ -448,34 +439,6 @@ watch(storeError, (message) => {
   if (message) showActionError(message, true);
 });
 
-/**
- * store 侧的**瞬时过程提示**（如「已有刷新进行中，已排队下一次刷新...」
- * 「检测到任务完成，正在自动领取奖励...」）。
- *
- * 必须监听 `hint` 而不是 `text`：
- *   * `text` 是后端 `refresh_tasks` 下发的**完整格式化任务进度文本**，
- *     每轮刷新都覆盖一次。它的全部信息已并入上方胶囊与结构化列表，
- *     组件里另有注释说明它**刻意不显示**（重复一份会让用户对着两处
- *     数字核对）。把 `text` 接进 UI 会每 30 秒弹出一大段本应隐藏的文本。
- *   * `hint` 才是「刚刚发生了什么」的一次性通知 —— 它此前只被写、
- *     从未被读（tasks.ts 四处赋值、全项目零消费），于是「连点手动刷新
- *     时给出可见反馈」这个写在注释里的设计意图从未生效。
- *
- * 复用页面级的定时提示（与 storeError 的 watch 同构），但**用独立的
- * 通道**（`actionHint` 而不是 `actionError`）：共用时 hint 会顶掉错误
- * 提示，让用户看不到真正的失败原因（见 actionHint 声明处的实测说明）。
- */
-const storeHint = computed(() => accountTasks.value.hint || "");
-
-watch(storeHint, (message) => {
-  if (!message) return;
-  showActionHint(message);
-  // 显示后立刻消费掉。不清空的话同一条文案第二次出现时 watch 不会触发
-  // （值没变）—— 用户第二次连点「手动刷新」就看不到「已排队」提示了。
-  // 已用真实 Vue 运行时复现：不清空时连点两次只提示 1 次，清空后 2 次。
-  if (props.accountId) tasksStore.consumeHint(props.accountId);
-});
-
 /** 状态刷新周期：1s。
  *
  * 原本跟随「任务查询间隔」（10~3600s，默认 30s），但该配置的含义是
@@ -515,10 +478,7 @@ function clearWatchState() {
   // 换账号/停止时把上一个账号留下的行内提示一并收掉：
   // store 里的任务错误可能还是旧账号的，而本地提示是定时显示的，
   // 不清的话用户会看到「A 账号的失败原因」挂在 B 账号的卡上。
-  // hint 通道同理：它是「刚刚发生了什么」的一次性通知，换账号后
-  // 「已排队下一次刷新」这类文案已不属于当前账号。
   clearActionError();
-  clearActionHint();
 }
 
 // 轮询周期随「任务查询间隔」变化，与 App.vue 的任务刷新共用同一个字段，
@@ -940,23 +900,17 @@ watch(
           </Transition>
         </div>
 
-        <!-- 任务提示。两类消息走**两个独立通道**（各自计时、互不重置）：
-               * 后端错误（刷新失败、领取失败）→ actionError，红 + role="alert"；
-               * 过程提示（「已排队下一次刷新」「正在自动领取奖励」）→ actionHint，
-                 中性色 + role="status"。
-
-             两者共用同一个 p 且 **error 优先**：同时存在时只显示 error，
-             因为错误是用户必须看到的（hint 只是过程说明）。
-             早前两者共用一个 useTimedNotice 时，hint 会把 error 顶掉、
-             并把停留时长从 10s 重置为 3s —— 用户看不到真正的失败原因。
-             两者不能都涂成红色：过程提示被染红会让用户以为出错了。 -->
+        <!-- 任务提示只剩后端错误一条（刷新失败、领取失败）：红 + role="alert"。
+             过程提示与领取结果已改走运行日志（tasks.ts 的 logLines），
+             不再在卡底部渲染多行文本 —— 那会顶高卡片、挤压日志卡。
+             错误仍留在这里：它是「这次操作失败」的就近即时反馈，
+             且 10 秒内消失前用户视线通常还在本卡。 -->
         <p
-          v-if="actionError || actionHint"
-          class="notice-appear whitespace-pre-wrap break-all font-mono text-xs transition-colors"
-          :class="actionError ? 'text-signal-danger' : 'text-muted-foreground'"
-          :role="actionError ? 'alert' : 'status'"
+          v-if="actionError"
+          class="notice-appear whitespace-pre-wrap break-all font-mono text-xs text-signal-danger transition-colors"
+          role="alert"
         >
-          {{ actionError || actionHint }}
+          {{ actionError }}
         </p>
       </div>
     </CardContent>

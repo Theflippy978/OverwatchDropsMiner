@@ -23,7 +23,7 @@ import InputContextMenu from "@/components/InputContextMenu.vue";
 import QrLoginDialog from "@/components/QrLoginDialog.vue";
 import UpdateDialog from "@/components/UpdateDialog.vue";
 import ConfirmDialog from "@/components/ConfirmDialog.vue";
-import { NOTICE_AUTO_HIDE_MS } from "@/lib/notice";
+import { showCapsuleNotice, capsuleText, capsuleError, capsuleDetail } from "@/lib/capsule";
 import { formatIpcError } from "@/lib/ipc-error";
 import { installRegionNav } from "@/lib/region-nav";
 import {
@@ -146,18 +146,16 @@ const checkingUpdate = ref(false);
  *  启动时的自动检查全程静默、不受此值影响。 */
 const CHECK_MIN_VISIBLE_MS = 350;
 
-/** 检查结果提示，由标题栏中段胶囊承载；空串 = 退回显示运行状态 */
-const updateNotice = ref("");
-const updateNoticeError = ref(false);
-/** 胶囊 `:title` 的附加上下文（后端 detail：HTTP 状态码、异常类型）。
+/**
+ * 检查结果提示，由标题栏中段胶囊承载；空串 = 退回显示运行状态。
  *
- *  与 updateNotice 分开存而不是拼进它：胶囊正文是定宽的（宽度与字数预算
- *  见 TitleBar.vue 的胶囊注释与后端 constants.py 的那份常量），
- *  detail 是排障用的长信息，拼上去会溢出。两者在 TitleBar 里分别接到
- *  正文与 title 上。只在失败/跳过时有值。 */
-const updateNoticeDetail = ref("");
-/** 提示自动消失的定时器句柄 */
-let updateNoticeTimer: number | null = null;
+ * 状态本身在 lib/capsule.ts：生产者不止 App（配置卡、tasks store 的领取结果
+ * 都要写同一个胶囊位），局部 ref 只能被 App 自己写。这里只负责读它喂给
+ * TitleBar 的 props。
+ */
+const updateNotice = capsuleText;
+const updateNoticeError = capsuleError;
+const updateNoticeDetail = capsuleDetail;
 /** 运行中尝试关闭窗口时的模态提示（替代阻塞 WebView 的原生 alert） */
 const showCloseBlocked = ref(false);
 /** 关闭时保存配置失败的原因（空串 = 无失败），供 UI 提示用户 */
@@ -270,7 +268,8 @@ async function runStep(name: string, fn: () => Promise<unknown>): Promise<void> 
 onUnmounted(() => {
   if (showFallbackTimer !== null) clearTimeout(showFallbackTimer);
   if (updateTimer !== null) clearTimeout(updateTimer);
-  if (updateNoticeTimer !== null) clearTimeout(updateNoticeTimer);
+  // 胶囊的隐藏定时器归 lib/capsule.ts 自己持有（模块级单例），
+  // 不随本组件卸载 —— 它的生命周期属于应用而非这个组件实例。
   // 主题过渡改用 View Transitions 后，不再有摘类定时器与轮询需要清理
   // （过渡由浏览器托管，没有我们持有的句柄）。
   // 配置同步 / 任务刷新 / 系统主题监听 / 拖拽把手监听的清理由 VueUse 随
@@ -461,12 +460,9 @@ async function checkUpdate(force = false) {
   if (checkingUpdate.value) return;
   checkingUpdate.value = true;
   if (force) {
-    // 进入「正在检查」先清掉上一次的排障 detail：胶囊正文此时换成「正在检查…」，
-    // 若 title 还留着上次失败的原因，hover 会显示「正在检查…：GitHub 返回 HTTP 403」
-    // 这种自相矛盾的话。detail 只能在这里清，不能挪进 showUpdateNotice ——
-    // 那会连带本次刚设的新值一起清掉（见 showUpdateNotice 的注释）。
-    updateNoticeDetail.value = "";
-    showUpdateNotice("正在检查…", false);
+    // 「正在检查…」不带 detail：showCapsuleNotice 会把 title 覆盖成空，
+    // 否则 hover 会显示「正在检查…：GitHub 返回 HTTP 403」这种自相矛盾的话。
+    showCapsuleNotice("正在检查…");
   }
   const startedAt = performance.now();
   // 结果提示**不能**在 invoke 返回时就写 —— 本地开发包的 invoke 1~2ms 就返回，
@@ -488,8 +484,7 @@ async function checkUpdate(force = false) {
       showUpdateDialog.value = true;
       // 弹窗才是主反馈，胶囊不再重复提示「发现新版本」
       if (force) {
-        announce = () =>
-          showUpdateNotice(`发现新版本 ${result.latest_version}`, false);
+        announce = () => showCapsuleNotice(`发现新版本 ${result.latest_version}`);
       }
     } else if (force) {
       // 只有真正比对完、且本地不落后才说「已是最新」；
@@ -506,12 +501,15 @@ async function checkUpdate(force = false) {
       // 现在二者分离：胶囊显示 message，detail 由 updateNoticeDetail 单独
       // 带给 TitleBar 作 title，需要完整原因的用户 hover 即可看到。
       const text = upToDate ? "已是最新版本" : result.message || "检查更新失败";
-      updateNoticeDetail.value = upToDate ? "" : result.detail || "";
-      announce = () => showUpdateNotice(text, !upToDate);
+      const detail = upToDate ? "" : result.detail || "";
+      announce = () => showCapsuleNotice(text, !upToDate, detail);
     }
   } catch (e) {
     // 自动检查保持静默：启动阶段弹错误只会干扰用户点账号
-    if (force) announce = () => showUpdateNotice(formatIpcError(e, "检查失败"), true);
+    if (force) {
+      announce = () =>
+        showCapsuleNotice("检查更新失败", true, formatIpcError(e, "检查失败"));
+    }
   } finally {
     // 本地开发包的版本号带 dev 标识，后端按「不拿 dev 版去比 release」
     // 的设计直接返回、不发网络请求。整个 invoke 在 1~2ms 内结束，
@@ -531,27 +529,6 @@ async function checkUpdate(force = false) {
 announce?.();
     checkingUpdate.value = false;
   }
-}
-
-/**
- * 在标题栏胶囊显示一条 3 秒后自动消失的提示。
- *
- * 复用 notice.ts 的时长常量而非另定一个：配置保存/导入等提示都按 3 秒，
- * 用户已经形成「提示会自己消失」的预期，这里改成别的时长会显得不一致。
- *
- * detail 不在这里清：它由 checkUpdate 在调本函数前按本次结果现填，
- * 清空会连带正确的那次结果一起丢掉。
- */
-function showUpdateNotice(text: string, isError: boolean) {
-  if (updateNoticeTimer !== null) clearTimeout(updateNoticeTimer);
-  updateNotice.value = text;
-  updateNoticeError.value = isError;
-  updateNoticeTimer = window.setTimeout(() => {
-    updateNoticeTimer = null;
-    updateNotice.value = "";
-    // 正文消失时 title 的上下文也要跟着走，否则 hover 空白处仍弹出旧原因
-    updateNoticeDetail.value = "";
-  }, NOTICE_AUTO_HIDE_MS);
 }
 
 async function restoreWindowGeometry() {

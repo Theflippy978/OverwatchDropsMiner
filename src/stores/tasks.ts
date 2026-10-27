@@ -2,9 +2,41 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { useConfigStore, taskIdsFingerprint } from "@/stores/config";
+import { useLogsStore } from "@/stores/logs";
+import { showCapsuleNotice } from "@/lib/capsule";
 import { TASK_STATUS_CLAIMED } from "@/lib/types";
 import { formatIpcError } from "@/lib/ipc-error";
 import type { TaskItem } from "@/lib/types";
+
+/**
+ * 把一段多行文本逐行写进运行日志（每行一条日志条目）。
+ *
+ * 领取结果与过程提示原先走 store 的 hint 字段、由挂宝卡底部整段渲染 ——
+ * 多行文本会把卡片撑高、挤压下方日志卡，且提示 3~10 秒后消失就再也查不到
+ * （用户 2026-10-17 要求改走日志：可回看、可按账号过滤）。
+ *
+ * 逐行拆而不是整段一条：日志行是定高单行渲染（LogViewer 的 --log-row-h），
+ * 整段多行塞进一条会在定高行里溢出叠字；拆行后每行独立成条、等级着色与
+ * 账号过滤逐行生效。
+ */
+function logLines(
+  logsStore: ReturnType<typeof useLogsStore>,
+  accountId: string,
+  text: string,
+  levelOf: (line: string) => "info" | "warning",
+) {
+  const timestamp = new Date().toISOString();
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    logsStore.addLog({
+      timestamp,
+      account_id: accountId,
+      level: levelOf(trimmed),
+      message: trimmed,
+    });
+  }
+}
 
 interface AccountTasks {
   tasks: TaskItem[];
@@ -15,18 +47,6 @@ interface AccountTasks {
    *  两处数字核对，而两处来源不同还容易不一致。TaskProgress.vue 里
    *  有同名的说明。 */
   text: string;
-  /**
-   * 面向用户的**瞬时过程提示**（如「已有刷新进行中，已排队下一次刷新...」
-   * 「检测到任务完成，正在自动领取奖励...」）。
-   *
-   * 为什么必须与 `text` 分开：两者语义完全不同 —— `text` 是后端下发的
-   * 完整进度快照（每次刷新都覆盖，且刻意不显示），而这里是「刚刚发生了
-   * 什么」的一次性通知。此前两者共用一个字段，于是：
-   *   * 只读 `text` 会每轮刷新都弹出一大段被刻意隐藏的进度文本；
-   *   * 不读则「已排队」这类反馈永远不会出现（改前就是这种状态）。
-   * 拆成独立字段后，UI 只订阅 hint，语义清晰且不会误伤。
-   */
-  hint: string;
   error: string;
   cur: number;
   limit: number;
@@ -93,8 +113,44 @@ function collectClaimUnits(tasks: TaskItem[]): ClaimUnit[] {
   return units;
 }
 
+/**
+ * 领取结果的胶囊摘要。
+ *
+ * 正文只放计数：胶囊定宽约 10 个汉字，写「领取成功 1 个，失败 2 个」这种
+ * 整句必被截半句（用户 2026-10-17 反馈 A5/A6 后统一收口）。明细（哪件奖励
+ * 成没成、失败原因）在运行日志里逐行可查，这里只回答「这一轮到底成没成」。
+ *
+ * 有失败才用红色（isError），全成功/全跳过用绿色：跳过是正常态
+ * （资格未到），不该染红让用户以为出事了。
+ */
+function announceClaimSummary(
+  results: Array<{ success: boolean; skipped: boolean }>,
+) {
+  const claimed = results.filter((r) => r.success && !r.skipped).length;
+  const skipped = results.filter((r) => r.skipped).length;
+  const failed = results.filter((r) => !r.success && !r.skipped).length;
+  if (results.length === 0) return;
+
+  const parts: string[] = [];
+  if (claimed > 0) parts.push(`成功 ${claimed}`);
+  if (skipped > 0) parts.push(`跳过 ${skipped}`);
+  if (failed > 0) parts.push(`失败 ${failed}`);
+
+  if (failed > 0) {
+    showCapsuleNotice(`领取失败 ${failed}`, true, `本轮领取结果：${parts.join("，")}`);
+    return;
+  }
+  if (claimed > 0) {
+    showCapsuleNotice(`领取成功 ${claimed}`);
+    return;
+  }
+  // 只有跳过：资格未到属正常态，如实说，不染红
+  showCapsuleNotice(`跳过 ${skipped}`);
+}
+
 export const useTasksStore = defineStore("tasks", () => {
   const configStore = useConfigStore();
+  const logsStore = useLogsStore();
   const accountTasksMap = ref<Record<string, AccountTasks>>({});
   /** 已删除账号的 id：防止删除后在途的 refreshTasks/claimRewards 回来时
       通过 getAccountTasks 为已删除账号重建条目（既无人驱动刷新也无人再删，
@@ -105,7 +161,6 @@ export const useTasksStore = defineStore("tasks", () => {
     return {
       tasks: [],
       text: "",
-      hint: "",
       error: "",
       cur: 0,
       limit: 0,
@@ -240,9 +295,9 @@ export const useTasksStore = defineStore("tasks", () => {
       // 连点多次与一次等价，重跑只会有一次。
       accountTasks.refreshQueued = true;
       if (manual) {
-        // 写 hint 而不是 text：这是给用户看的一次性提示，
-        // 而 text 是后端下发的完整进度快照（刻意不显示）。
-        accountTasks.hint = "已有刷新进行中，已排队下一次刷新...";
+        // 连点手动刷新的即时反馈进日志（单行，info）：挂宝卡底部不再留提示位，
+        // 多行/瞬时文本在那里会顶高卡片、挤压日志卡（用户 2026-10-17）。
+        logLines(logsStore, accountId, "已有刷新进行中，已排队下一次刷新", () => "info");
       }
       // 等当前这条链的结束信号；由链上最后一轮兑现。
       await accountTasks.refreshSettled;
@@ -275,7 +330,7 @@ export const useTasksStore = defineStore("tasks", () => {
 
     // 先入队 pending，再下发，保证同一 ID 不会在一个周期内被重复下发
     accountTasks.pendingIds = new Set([...accountTasks.pendingIds, ...toClaim]);
-    accountTasks.hint = "检测到任务完成，正在自动领取奖励...";
+    logLines(logsStore, accountId, "检测到任务完成，正在自动领取奖励", () => "info");
     void claimRewards(accountId, true);
   }
 
@@ -328,9 +383,22 @@ export const useTasksStore = defineStore("tasks", () => {
       accountTasks.pendingIds = new Set(
         [...accountTasks.pendingIds].filter((id) => !requested.has(id))
       );
-      // 领取结果属于「刚刚发生了什么」的一次性通知，走 hint。
-      // 它不覆盖 text —— text 要保留后端最近一次下发的完整进度快照。
-      accountTasks.hint = (automatic ? "自动领取\n" : "") + result.text;
+      // 领取结果逐行进运行日志（用户 2026-10-17）：原先整段走 hint 渲染在
+      // 挂宝卡底部，多行文本顶高卡片、挤压日志卡，且消失后不可回看。
+      // 失败行（「[失败] …」）标 warning：可重试的失败不该染红（error），
+      // 但要在日志里一眼可定位；其余行 info。
+      // result.text 首行已是「领取结果」标题（后端 format_reward_claim_results），
+      // 自动领取只补一行来源前缀，不重复标题。
+      logLines(
+        logsStore,
+        accountId,
+        (automatic ? "自动领取\n" : "") + result.text,
+        (line) => (line.startsWith("[失败]") ? "warning" : "info"),
+      );
+      // 领取摘要也上标题栏胶囊（用户 2026-10-17 追加）：日志是完整明细、
+      // 可回看，但用户挂宝时视线不在日志面板，成功/失败这件事需要一眼可见。
+      // 正文只放计数（胶囊定宽，整句会被截半句），明细留在日志里。
+      announceClaimSummary(result.results);
       // 先解除 claiming 再做嵌套刷新：否则 refreshTasks 内部的
       // maybeAutoClaim 会被「本轮正在领取」挡住，本轮新完成的任务
       // 要多等一个轮询周期（最短 10s）才被领取。
@@ -346,6 +414,13 @@ export const useTasksStore = defineStore("tasks", () => {
       accountTasks.error = formatIpcError(
         e,
         automatic ? "自动领取失败" : "领取奖励失败",
+      );
+      // 卡底部那行红色错误 10 秒后消失，而用户此刻多半在看浏览器；
+      // 胶囊是「这一轮没领成」的唯一常驻可见通道。
+      showCapsuleNotice(
+        automatic ? "自动领取失败" : "领取失败",
+        true,
+        accountTasks.error,
       );
     } finally {
       accountTasks.claiming = false;
@@ -368,24 +443,6 @@ export const useTasksStore = defineStore("tasks", () => {
     deletedIds.delete(accountId);
   }
 
-  /**
-   * 消费并清空 hint。
-   *
-   * **必须由消费方调用**，否则同一条提示只会出现一次：hint 是普通字符串
-   * 字段，而 UI 侧用 watch 监听它 —— watch 只在**值发生变化**时触发。
-   * 若写入后不清空，用户第二次连点「手动刷新」时 hint 仍是同一句话，
-   * watcher 不会触发，表现为「第二次连点没有任何提示」。
-   * （已用真实 Vue 运行时复现：不清空时连点两次只提示 1 次，清空后 2 次。）
-   *
-   * 与 `error` 的差别：error 在 runRound / claimRewards 的**入口**就被清空
-   * （见那两处的 `accountTasks.error = ""`），所以它天然能重复触发；
-   * hint 没有这样的入口可清（它由 UI 消费），故显式提供这个方法。
-   */
-  function consumeHint(accountId: string) {
-    const accountTasks = accountTasksMap.value[accountId];
-    if (accountTasks?.hint) accountTasks.hint = "";
-  }
-
   return {
     accountTasksMap,
     getAccountTasks,
@@ -394,6 +451,5 @@ export const useTasksStore = defineStore("tasks", () => {
     claimRewards,
     clearAccountTasks,
     reviveAccountTasks,
-    consumeHint,
   };
 });
