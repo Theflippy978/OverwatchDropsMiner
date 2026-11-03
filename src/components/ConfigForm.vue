@@ -508,8 +508,9 @@ function cancelBrowserPicker() {
        与 tauri.conf.json 的 minHeight，三处必须同源）。
        868 的来历：裸下限 853 + 8 = 861，保留原设计同样的 7px 余量
        （用于吸收 3 秒行内提示带来的瞬时增高），861 + 7 = 868，
-       且 868 是 4 的倍数。 -->
-  <Card data-nav-region="config" data-nav-order="3" class="card-hover">
+       且 868 是 4 的倍数。此后右列行间距收口到 16px 又 +12 → 880（见 App.vue
+        注释块的收口段），两处同源关系不变。 -->
+  <Card data-nav-region="config" data-nav-order="3" class="card-frame-hover">
     <CardContent class="space-y-3.5 px-4 py-4">
       <!-- 加载失败：必须在卡内就地告知并给重试入口。
            原先 loadError 只有 store 在写、没有任何组件读，失败终点是
@@ -576,7 +577,7 @@ function cancelBrowserPicker() {
             <Button
               size="sm"
               variant="outline"
-              class="h-8 min-w-[88px] text-sm"
+              class="min-w-[88px]"
               :disabled="fetchingRoom"
               @click="handleFetchRoom"
             >
@@ -613,7 +614,7 @@ function cancelBrowserPicker() {
                 <Button
                   size="sm"
                   variant="outline"
-                  class="h-8 min-w-[92px] text-sm"
+                  class="min-w-[92px]"
                   :disabled="fetchingTasks || fetchingRoom"
                   @click="handleFetchTaskIdsMode1"
                 >
@@ -627,7 +628,7 @@ function cancelBrowserPicker() {
                 <Button
                   size="sm"
                   variant="outline"
-                  class="h-8 min-w-[92px] text-sm"
+                  class="min-w-[92px]"
                   :disabled="fetchingTasks || fetchingRoom"
                   @click="handleFetchTaskIdsMode2"
                 >
@@ -648,7 +649,7 @@ function cancelBrowserPicker() {
             <Button
               size="sm"
               variant="outline"
-              class="h-8 min-w-[88px] text-sm"
+              class="min-w-[88px]"
               :disabled="testing"
               @click="handleTest"
             >
@@ -773,7 +774,7 @@ function cancelBrowserPicker() {
         <div class="flex items-center gap-2">
           <Button
             size="sm"
-            class="h-8 min-w-[80px] text-sm"
+            class="min-w-[80px]"
             :disabled="busy !== null"
             @click="handleSave"
           >
@@ -782,7 +783,7 @@ function cancelBrowserPicker() {
           <Button
             size="sm"
             variant="outline"
-            class="h-8 min-w-[80px] text-sm"
+            class="min-w-[80px]"
             :disabled="busy !== null"
             @click="handleImport"
           >
@@ -791,7 +792,7 @@ function cancelBrowserPicker() {
           <Button
             size="sm"
             variant="outline"
-            class="h-8 min-w-[80px] text-sm"
+            class="min-w-[80px]"
             :disabled="busy !== null"
             @click="handleExport"
           >
@@ -840,12 +841,19 @@ function cancelBrowserPicker() {
                 : 'border-border hover:bg-accent/50'
             "
           >
+            <!-- 原生 radio 控件保留：语义（radio group）、读屏、方向键切换全部
+                 由浏览器原生实现，不重造。视觉完全自绘（peer 联动圆点），
+                 与全站自绘控件政策一致 —— 对齐日志卡弃用原生 select 的同一理由。 -->
             <input
               v-model="selectedGroupIndex"
               type="radio"
               name="task-group"
               :value="index"
-              class="accent-primary"
+              class="peer sr-only"
+            />
+            <span
+              class="h-3.5 w-3.5 shrink-0 rounded-full border border-muted-foreground/40 transition-colors peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+              aria-hidden="true"
             />
             <span>{{ group.label }}（{{ group.task_ids.length }} 个任务）</span>
           </label>
@@ -877,7 +885,7 @@ function cancelBrowserPicker() {
             v-for="browser in availableBrowsers"
             :key="browser"
             type="button"
-            class="flex w-full items-center gap-2 rounded-md border p-2 text-sm text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+            class="flex w-full items-center gap-2 rounded-md border p-2 text-sm text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             :class="
               browser === defaultBrowser
                 ? 'border-primary bg-accent/60'

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { LoaderCircle } from "lucide-vue-next";
 import { formatIpcError } from "@/lib/ipc-error";
 import {
   Dialog,
@@ -79,31 +78,24 @@ async function handleDownload() {
         <Button variant="outline" @click="open = false">
           稍后提醒
         </Button>
-        <!-- 宽度必须恒定，否则加载时按钮变宽会把左侧「稍后提醒」挤得位移
-             （「按钮文案别变宽」是同一类问题）。
+        <!-- 加载态表达：文案恒为「前往下载」+ 禁用态 + min-w 锁宽，
+             对齐 ConfirmDialog 的拍板。
 
-             做法（两点缺一不可）：
-             ① 文案恒为「前往下载」，等待期只靠 disabled + 转圈表达。
-                不用「正在打开...」—— 那是 6 个汉字 + 3 个点（≈105px），
-                比 4 个汉字宽 49px，光靠 min-w 挡不住（内容会撑开按钮）。
-                这与 AccountList 启停按钮「文案恒为启动/停止」的既有决策同构。
-             ② 转圈**始终占位**（非 loading 时 invisible 而非 v-if）：
-                否则它出现/消失本身又会带来 24px（16 图标 + 8 gap）的位移。
-                用预留空间换零抖动，与 TaskProgress「奖励名固定预留 8 汉字」
-                是同一个取舍。
+             ① 文案恒定：等待期不改字（「正在打开…」比 4 个汉字宽约
+                半个按钮，内容会撑开 min-w，左侧「稍后提醒」跟着位移）。
+             ② 「操作进行中」与「宽度不抖」都交给禁用态和固定下限表达，
+                不再依赖任何常驻占位元素。
 
-             ⚠ 此前我加的是 `min-w-[104px]`，那是**无效防抖**：
-             min-width 只是下限，内容更宽时按钮照样被撑开。 -->
+             ⚠ 此前的「图标常驻、非加载时隐形」方案已废除：隐形占位在
+               按钮文案左侧留下一个恒空的前导空位，按钮永远比文字所需
+               更宽、视觉重心偏右 —— 正是用户曾截图投诉过的形态。
+               若日后仍想要图标，用条件渲染让它只在加载时出现、接受
+               出现瞬间的宽度变化，不要恢复隐形占位。 -->
         <Tooltip
           :label="releaseUrl ? '' : '下载链接无效或非 HTTPS，无法打开'"
           :wrap="!releaseUrl || downloading"
         >
           <Button :disabled="downloading || !releaseUrl" class="min-w-[112px]" @click="handleDownload">
-            <LoaderCircle
-              class="h-4 w-4"
-              :class="downloading ? 'animate-spin' : 'invisible'"
-              aria-hidden="true"
-            />
             前往下载
           </Button>
         </Tooltip>

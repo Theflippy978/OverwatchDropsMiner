@@ -436,21 +436,18 @@ function handleBottomRemove() {
        h-full 拉满左栏：列表区弹性伸缩，操作按钮固定在卡底。
        rounded-none：账号栏紧贴窗口左右边缘，圆角会在窗口边界与卡片
        之间露出一小块背景色，看起来像「卡片没贴满」。
-       card-hover 的 hover 边框变化保留，它不影响圆角。
+       卡片悬停边框提亮的样式保留，它不影响圆角。
        图标条模式已删除，这里不再有 collapsed 分支。 -->
     <Card
       data-nav-region="accounts"
       data-nav-order="2"
-      class="card-hover flex h-full flex-col rounded-none"
+      class="card-frame-hover flex h-full flex-col rounded-none"
     >
       <CardHeader class="px-3.5 pb-2.5 pt-3">
       <div class="flex items-center justify-between">
-        <!-- 15px 而不是 11pt：11pt = 14.67px，与正文 text-sm（14px）只差
-             0.67px，三张卡的标题几乎与正文同大，层级完全靠字重承担 ——
-             任何字体回退或 DPI 缩放都可能让标题看起来比正文还小。
-             统一到 px 并与另两张卡（TaskProgress / LogViewer）保持
-             「15px + font-semibold」同一形态。 -->
-        <CardTitle class="text-[15px] font-semibold">账号</CardTitle>
+        <!-- 卡标题统一走 CardTitle 默认档（14px semibold），字号档收口见 ui/card/CardTitle，
+             调用方不再覆盖。 -->
+        <CardTitle>账号</CardTitle>
         <span class="text-xs text-muted-foreground">
           {{ accountsStore.accounts.length }} 个
         </span>
@@ -483,8 +480,8 @@ function handleBottomRemove() {
                 />
                 <Button
                   variant="secondary"
-                  size="sm"
-                  class="mt-2 h-7 w-full text-xs"
+                  size="xs"
+                  class="mt-2 w-full"
                   :disabled="capturing"
                   @click="handleCaptureCookie"
                 >
@@ -554,7 +551,7 @@ function handleBottomRemove() {
            而全局隐藏滚动条是本项目的统一要求。 -->
       <div
         ref="listEl"
-        class="scroll-hidden h-full overflow-y-auto rounded-lg border border-input bg-input/40 p-1"
+        class="scroll-hidden h-full overflow-y-auto rounded-lg border border-input bg-surface-sunken p-1"
       >
         <!-- 骨架行而不是一行「加载中...」文字：
              窗口在 App.vue 的 restoreWindowGeometry 完成（2~4 次轻量 IPC）
@@ -598,11 +595,16 @@ function handleBottomRemove() {
             重试
           </Button>
         </div>
+        <!-- 断成两行：单行时这句话几乎顶满左栏两侧、紧贴卡片边缘，显得拥挤。
+             断点选在逗号处，两行长度接近；用 br 标签而不是靠容器宽度触发折行，
+             是为了窗口拉宽时仍保持两行版式，不会又缩回一整行。
+             注释必须写在这个 div **之前**：若写在正文旁边，注释闭合标记与
+             正文之间就夹着一段文字，会被「注释提前闭合泄漏成正文」那条门禁判成故障。 -->
         <div
           v-else-if="accountsStore.accounts.length === 0"
           class="py-8 text-center text-sm text-muted-foreground"
         >
-          暂无账号，点击下方按钮添加
+          暂无账号，<br />点击下方按钮添加
         </div>
         <!-- relative 是 .account-list-leave-active 里 position: absolute 的定位祖先：
              离开项要脱离文档流（否则它在 leave 期间仍占位，后面的行要等它消失
@@ -668,11 +670,13 @@ function handleBottomRemove() {
             @keydown.end.capture="onRowArrow($event, index, accountsStore.accounts.length - 1 - index)"
           >
             <div class="flex min-w-0 items-center gap-2">
-              <!-- 运行状态由行级 aria-label 提供，圆点本身对读屏隐藏 -->
+              <!-- 运行状态由行级 aria-label 提供，圆点本身对读屏隐藏。
+                   停用分支用半透明前景色而不是沉底灰：压在下沉面板背景上
+                   纯灰点会被吃掉，几乎不可见。 -->
               <span
                 aria-hidden="true"
                 class="h-2 w-2 shrink-0 rounded-full transition-colors"
-                :class="account.running ? 'bg-signal-success' : 'bg-muted'"
+                :class="account.running ? 'bg-signal-success' : 'bg-muted-foreground/40'"
               />
               <p
                 class="truncate text-sm leading-tight font-medium transition-colors"
@@ -690,9 +694,9 @@ function handleBottomRemove() {
                    outline（白底描边）整套配色突变，视觉上就是「闪一下」。
                    单按钮后 variant 只是 class 变化，过渡正常生效。 -->
               <Button
-                size="sm"
+                size="xs"
                 :variant="account.running ? 'destructive' : 'outline'"
-                class="h-7 w-16 rounded-md px-0 text-xs"
+                class="w-16 px-0"
                 :disabled="isPending(account.id)"
                 @click.stop="account.running ? handleStop(account.id) : handleStart(account.id)"
               >

@@ -51,6 +51,9 @@
 }
 
 @theme {
+  /* 浅色页面底保持纯白、与卡同色（2026-11-03 实测推翻了「页面调深一档」的方案）：
+     oklch(0.985) 让整页蒙一层灰、观感发脏，用户验收时否决。
+     卡片层次改由 1px 边框 + 悬停边框提亮承担，不要再往 background 加灰。 */
   --color-background: oklch(1 0 0);
   --color-foreground: oklch(0.145 0 0);
   --color-card: oklch(1 0 0);
@@ -62,14 +65,40 @@
   --color-secondary: oklch(0.97 0 0);
   --color-secondary-foreground: oklch(0.205 0 0);
   --color-muted: oklch(0.97 0 0);
-  --color-muted-foreground: oklch(0.556 0 0);
-  --color-accent: oklch(0.97 0 0);
+  /* 次要文字。**不能沿用 shadcn 默认的 0.556**：那个值在纯白底上是 4.73:1
+     （刚好过 AA），但本项目的次要文字大量出现在 下沉面板底色 这类浅灰面板上
+     （日志行、任务区、状态四格），合成底色是 #F5F5F5，同一颜色的对比度掉到
+     4.33:1 —— 低于正文 AA 的 4.5:1，而面板里的字恰恰是最需要看清的那些
+     （日志时间戳、检查点数字、任务标题旁的进度）。
+     0.53 在两种底上都过线：纯白 5.28:1、浅灰面板 4.83:1。
+     改这个值等于改全项目所有次要文字的深浅，调它之前先看上面这两个数。 */
+  --color-muted-foreground: oklch(0.53 0 0);
+  /* 下沉面板（账号列表容器、日志面板、任务区、状态四格、普通任务块）的
+     唯一底色配方：浅色取原「输入框底 40% 压白卡」的合成观感、
+     暗色取原白 6% 叠卡的合成观感，观感不变、来源统一。 */
+  --color-surface-sunken: oklch(0.97 0 0);
+  /* 0.97 压白底对比约 1.06:1，hover/选中几乎不可见；0.94 是 VS Code/Linear
+     浅色悬停档。改值后 /40～/60 透明度场景（选中列表项、日志行）仍保持可辨。 */
+  --color-accent: oklch(0.94 0 0);
   --color-accent-foreground: oklch(0.205 0 0);
   --color-destructive: oklch(0.577 0.245 27.325);
   --color-destructive-foreground: oklch(0.985 0 0);
   --color-border: oklch(0.922 0 0);
   --color-input: oklch(0.922 0 0);
-  --color-ring: oklch(0.708 0 0);
+  /* 焦点环。**必须 ≥3:1**（WCAG 1.4.11 非文本对比度：作者自绘的焦点指示
+     要与其相邻颜色达到 3:1）。shadcn 默认的 0.708 在白底上只有 **2.59:1**，
+     即键盘用户看到的焦点环不达标 —— 这条以前没人量过，因为「有环」看起来
+     就已经是「有焦点」了。
+     0.6 = #808080，白底 3.95:1，留了 0.95 的余量吸收抗锯齿带来的实际变淡
+     （规范明确提醒：细线经抗锯齿后观感远淡于色值本身）。
+     同一个变量还兼作输入框 hover 边框与卡片 hover 边框 —— 那两处是装饰性的，
+     见 --color-border-hover 为什么单独拆出来。 */
+  --color-ring: oklch(0.6 0 0);
+  /* 装饰性的 hover 边框（卡片、输入框）。**刻意与 --color-ring 分开**：
+     焦点环要求够深才能过 3:1，而 hover 只是「鼠标在这块上」的软提示，
+     两者用同一个值会让「鼠标扫过整片界面」时每张卡的边框都跳到焦点环那么深，
+     反而把真正的焦点环淹没。 */
+  --color-border-hover: oklch(0.86 0 0);
 
   /* 模态遮罩。此前是硬编码的 bg-black/80 —— 全项目唯一不走语义令牌的
      颜色（其余 .vue 里 hex/oklch/rgb 字面量零命中）。
@@ -140,13 +169,21 @@
   --color-secondary: oklch(0.269 0 0);
   --color-secondary-foreground: oklch(0.985 0 0);
   --color-muted: oklch(0.269 0 0);
+  /* 深色下 0.708 已经够亮（压在 bg 上 7.63:1、压在浅灰面板上 6.80:1），
+     与浅色不是同一个取值方向，**不要为了「两套主题对称」去把它调暗**。 */
   --color-muted-foreground: oklch(0.708 0 0);
   --color-accent: oklch(0.269 0 0);
   --color-accent-foreground: oklch(0.985 0 0);
+  /* 下沉面板的暗色值，配方说明见浅色块同名字段。 */
+  --color-surface-sunken: oklch(0.24 0 0);
   --color-destructive: oklch(0.704 0.191 22.216);
   --color-border: oklch(1 0 0 / 10%);
   --color-input: oklch(1 0 0 / 15%);
+  /* 深色下 0.556 对 bg 是 4.18:1、对卡片 3.79:1，已经过 3:1，故与浅色不同值。 */
   --color-ring: oklch(0.556 0 0);
+  /* 暗色卡片靠边框分层，hover 提亮要**比浅色更明显**才看得出来
+     （10% 白边框提亮 8% 几乎不可见），故单独给 22%。 */
+  --color-border-hover: oklch(1 0 0 / 22%);
   /* 深色下遮罩要比浅色更重：纯黑 80% 压在 0.145 亮度的页面上时，
      遮罩与背景的明度差远小于浅色主题（白底 vs 黑 80%），
      弹窗的「浮起」层次会明显变弱。提到 85% 让层次回到与浅色相当。 */
@@ -260,15 +297,44 @@ button:not(:disabled):active,
   transition-duration: var(--duration-instant);
 }
 
-.card-hover {
+/* ---- 可点击元素的手型光标 ----
+   **Tailwind v4 的 preflight 不设 cursor: pointer**（它只在注释里提了
+   Safari 的数字微调按钮），浏览器对 <button> 的默认光标是箭头。
+   本项目是 WebView2 桌面应用，外面没有浏览器外壳提示，于是「这块能不能点」
+   只能靠 hover 变色去猜 —— 而 hover 变色恰恰是鼠标已经移上去之后才知道的事。
+   实测产物 CSS 里 cursor:pointer 只有 1 条规则（来自源码里 6 处显式工具类），
+   「添加账号」「保存配置」「领取奖励」「启动/停止」全在那 6 处之外。
+
+   写成全局规则而不是逐个组件加类：这是应用级约定，逐个加必然漏
+   （漏掉的那个不会有任何报错，只是光标不对）。
+   菜单项（role=menuitem）刻意排除、保持默认箭头 —— 这是 Windows 原生菜单惯例；
+   若不排除，本条无 layer 的普通声明会静默击败下拉菜单组件里的光标工具类。 */
+button:not([role="menuitem"]):not(:disabled),
+[role="button"]:not(:disabled) {
+  cursor: pointer;
+}
+
+/* 卡片悬停边框提亮：默认仅过渡颜色类属性，hover 时把边框提到 border-hover。 */
+.card-frame-hover {
   transition:
     background-color var(--duration-fast) var(--ease-inout),
     border-color var(--duration-fast) var(--ease-inout),
     box-shadow var(--duration-fast) var(--ease-inout);
 }
 
-.card-hover:hover {
-  border-color: var(--color-ring);
+/* ---- 复选框命中区扩展 ----
+   视觉 16px 不变、可点 32px（满足 WCAG 2.2 目标最小尺寸 24px+）。
+   写在这里而不是模板的工具类：after:content- 的空串写法带引号字符，
+   放进模板的 :class 单引号字符串会与 HTML 属性定界符冲突。
+   after 只扩命中，自身无背景无边框，不改变外观。 */
+.checkbox-hit::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
+.card-frame-hover:hover {
+  border-color: var(--color-border-hover);
 }
 
 /* ---- 主题切换：View Transitions「圆形揭示」 ----
@@ -587,19 +653,22 @@ button:not(:disabled):active,
    「暂无日志」才能在任意高度下真正居中。
    overscroll-behavior: contain：滚到顶/底时不要把滚动传递给右列容器。
 
-   滚动条仍然隐藏（scrollbar-width / ::-webkit-scrollbar），
-   与右列一致：翻页能力保留（滚轮/触控板），但不吃宽度。 */
+   滚动条悬停显示细条、不占宽度（颜色变化是纯绘制），与右列一致：
+   翻页能力保留（滚轮/触控板）。配方与滚动条例外那条保持同一份（thin +
+   scrollbar-color，hover 把滑块比例提到 80%），不要退回 scrollbar-width: none。 */
 .log-panel {
   position: relative;
   overscroll-behavior: contain;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--color-muted-foreground) 50%, transparent)
+    transparent;
   /* 新日志到达时是「程序化滚到底」（LogViewer 直接赋值 scrollTop），
      平滑滚动让它跟手而不是整块瞬跳。只影响程序化滚动 —— 用户滚轮与
      触控板不走 scroll-behavior 这条路径，手感不受影响。 */
   scroll-behavior: smooth;
 }
 
-.log-panel::-webkit-scrollbar {
-  display: none;
+.log-panel:hover {
+  scrollbar-color: color-mix(in oklab, var(--color-muted-foreground) 80%, transparent)
+    transparent;
 }

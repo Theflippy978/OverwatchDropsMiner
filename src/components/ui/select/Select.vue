@@ -70,7 +70,7 @@ const triggerAttrs = computed(() => {
           // 分推到两端 —— 文字短时中间空出一大块（用户报过）。
           // 也不要 justify-between：文字与箭头该紧贴，留白应只在右侧。
           'flex h-7 w-fit items-center rounded-md border border-input',
-          'bg-background pl-2.5 pr-1.5 text-xs transition-colors hover:border-ring',
+          'bg-background pl-2.5 pr-1.5 text-xs transition-colors hover:border-border-hover',
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           // 展开态给一圈 ring：reka 的 Content 不跟随 Trigger 一起高亮，
           // 没有它的话「菜单展开了、触发器却和收起时一样」，容易看不出当前焦点在哪。

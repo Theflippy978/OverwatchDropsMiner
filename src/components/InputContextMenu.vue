@@ -273,14 +273,14 @@ useEventListener(window, "blur", onScrollOrResize);
         <span class="flex-1">{{ item.label }}</span>
         <span
           v-if="item.shortcut"
-          class="shrink-0 text-[11px] tracking-widest text-muted-foreground"
+          class="shrink-0 text-xs tracking-widest text-muted-foreground"
         >
           {{ item.shortcut }}
         </span>
       </button>
       <p
         v-if="clipboardHint"
-        class="notice-appear border-t border-border px-2 py-1.5 text-[11px] text-signal-warning"
+        class="notice-appear border-t border-border px-2 py-1.5 text-xs text-signal-warning"
         role="status"
       >
         {{ clipboardHint }}

@@ -60,7 +60,8 @@ const delegatedProps = reactiveOmit(props, "class", "label")
     :get-value-text="(value: number | null | undefined, max: number) => value == null ? undefined : `${value} / ${max}`"
     :class="
       cn(
-        'relative h-4 w-full overflow-hidden rounded-full bg-secondary',
+        // bg-input：轨道在白卡上可见，且与挂宝卡手写大条形态一致。
+        'relative h-4 w-full overflow-hidden rounded-full bg-input',
         props.class,
       )
     "

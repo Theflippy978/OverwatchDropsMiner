@@ -285,12 +285,12 @@ const capsuleAnim = {
         aria-hidden="true"
         draggable="false"
       />
-      <span class="text-[13px] font-semibold" data-tauri-drag-region>
+      <span class="text-xs font-semibold" data-tauri-drag-region>
         守望先锋直播掉宝助手
       </span>
       <span
         v-if="version"
-        class="text-[11px] tabular-nums text-muted-foreground"
+        class="text-xs tabular-nums text-muted-foreground"
         data-tauri-drag-region
       >
         {{ version }}
@@ -319,7 +319,7 @@ const capsuleAnim = {
           data-tauri-drag-region="deep"
           class="relative inline-flex h-[22px] w-[132px]
                  shrink-0 items-center justify-center gap-1.5 rounded-full
-                 border px-2.5 text-[11px] leading-none
+                 border px-2.5 text-xs leading-none
                  transition-colors duration-[var(--duration-normal)]"
           :class="updateNotice && updateNoticeError
             ? 'border-signal-danger/40 bg-signal-danger/10 text-signal-danger'

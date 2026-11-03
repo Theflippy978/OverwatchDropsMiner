@@ -24,7 +24,6 @@ import type { CheckPoint, TaskItem } from "@/lib/types";
 const EMPTY_TASKS = {
   tasks: [] as TaskItem[],
   text: "",
-  hint: "",
   error: "",
   cur: 0,
   limit: 0,
@@ -532,14 +531,14 @@ watch(
 
        卡片内部那两个 min-h-0 不是可选优化，见 CardContent 处的长注释：
        没有它们，「内容高度逐环上传」会让卡片高度被内容顶高、无法由内容决定。 -->
-  <!-- card-hover：与账号栏、配置卡、日志卡统一 —— 此前只有这一张卡没有
-       hover 时的边框提亮，鼠标扫过右列三张卡时它是唯一不响应的。 -->
-  <Card data-nav-region="progress" data-nav-order="4" class="card-hover flex flex-col">
+  <!-- 悬停时边框提亮：与账号栏、配置卡、日志卡统一 —— 此前只有这一张卡
+       没有 hover 响应，鼠标扫过右列三张卡时它是唯一不亮的。 -->
+  <Card data-nav-region="progress" data-nav-order="4" class="card-frame-hover flex flex-col">
     <CardHeader class="px-4 pb-2 pt-3">
       <div class="flex flex-wrap items-center gap-2">
-        <!-- 与另两张卡统一为 15px + font-semibold（原为 11pt + font-bold，
-             既与正文几乎同大、字重又与 AccountList 不一致）。 -->
-        <CardTitle class="text-[15px] font-semibold">挂宝进度</CardTitle>
+        <!-- 卡标题走组件默认档（14px semibold），与其他卡一致
+             （原为 11pt + 粗体，既与正文几乎同大、字重又与 AccountList 不一致）。 -->
+        <CardTitle>挂宝进度</CardTitle>
         <span
           v-if="!accountId"
           class="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
@@ -571,8 +570,8 @@ watch(
         </Tooltip>
         <Tooltip :label="actionBlockReason" :wrap="claiming || !hasTasks || !accountId">
           <Button
-            size="sm"
-            class="h-7 rounded-md px-3 text-xs"
+            size="xs"
+            class="px-3"
             :disabled="claiming || !hasTasks || !accountId"
             @click="handleClaim()"
           >
@@ -581,9 +580,9 @@ watch(
         </Tooltip>
         <Tooltip :label="!accountId ? '请先在左侧选择账号' : ''" :wrap="refreshing || !accountId">
           <Button
-            size="sm"
+            size="xs"
             variant="outline"
-            class="h-7 rounded-md px-3 text-xs"
+            class="px-3"
             :disabled="refreshing || !accountId"
             @click="handleRefresh"
           >
@@ -604,7 +603,8 @@ watch(
          高度之和，多出来的窗口高度由右列的 align-content: start 让给日志卡下方。 -->
     <!-- px-4 / pb-4（均 16px）：统一到 4px 网格，与另两张卡四边一致
          （原为 18px 横向 + 14px 纵向的任意值）。
-         纵向 +2px 已计入最小窗口高度从 860 抬到 868（见 App.vue）。
+         纵向 +2px 已计入最小窗口高度从 860 抬到 868（此后行间距收口又 +12 至 880，
+         见 App.vue）。
          注释刻意不复写旧类名 —— Tailwind v4 会扫源码原文并生成，
          注释里的类名同样会污染产物。 -->
     <CardContent class="flex min-h-0 flex-1 flex-col px-4 pb-4 pt-0">
@@ -621,11 +621,11 @@ watch(
           <div
             v-for="(seg, i) in statusSegments"
             :key="i"
-            class="rounded-md border border-border/70 bg-muted/40 px-2.5 py-1.5"
+            class="rounded-md border border-border/70 bg-surface-sunken px-2.5 py-1.5"
             :class="seg.startsWith(STATUS_PRIMARY) ? 'col-span-2 sm:col-span-1' : ''"
           >
             <!-- 段内形如「状态: 已暂停」，冒号前是字段名、后跟值 -->
-            <span class="block text-[11px] leading-tight text-muted-foreground">
+            <span class="block text-xs leading-tight text-muted-foreground">
               {{ seg.split(":")[0] }}
             </span>
             <span
@@ -699,7 +699,7 @@ watch(
                  若日后有人把 min-h 调大，上限会静默失效、既不封顶也不滚动；
                * 门禁要求保留 `min-h-[`（高度保底），所以两个都写。
 
-             210 来自实测反推（估算在本项目已错过两次）：最小窗口 1030×868 下
+             210 来自实测反推（估算在本项目已错过两次）：最小窗口 1030×868（现 880）下
              实测得线性关系  日志面板高 = 275 − 任务区高
              （任务区 170 → 面板 105；226 → 49，斜率恰为 1，因为多出来的高度
              全部来自彼此抢空间的三张卡）。
@@ -710,7 +710,7 @@ watch(
              ⚠ 想真放进两行，得把任务区再降 ~30px 并重新实测截距；
              改任一来源（--log-row-h、日志卡头/内边距、状态四格行、卡头、
              配置卡高度、最小窗口尺寸）都会让 275 这个截距变化，必须重新实测。 -->
-        <div class="scroll-subtle min-h-[210px] max-h-[210px] overflow-y-auto rounded-md border border-input bg-input/40 p-2">
+        <div class="scroll-subtle min-h-[210px] max-h-[210px] overflow-y-auto rounded-md border border-input bg-surface-sunken p-2">
           <!-- 有任务 / 空态之间加过渡。父容器的最小高度（上面那个固定值）
                保证 out-in 期间不会塌陷，两个分支的高度差因此不会变成
                「整块跳一下」。
@@ -756,7 +756,7 @@ watch(
                       {{ cp.limit_value }}分
                     </span>
                     <Tooltip :label="cp.sid">
-                      <span class="font-mono text-[11px] text-muted-foreground">
+                      <span class="font-mono text-xs text-muted-foreground">
                         {{ cp.sid.slice(-4) }}
                       </span>
                     </Tooltip>
@@ -767,6 +767,13 @@ watch(
                        它的数字读起来是一件事」，填充/未填充改由 `#` 与 `-` 的
                        字形本身承担。两处形态（时长任务组 / 普通任务）必须一致。
 
+                       未填充段的透明度是 /80 而不是更淡的档位：这一段的 `-`
+                       数量就是「还剩多少」的信息，属规范里的图形对象，要求
+                       与其底色 ≥3:1。实测 /50 压在下沉面板底色上只有 1.90:1
+                       （浅色）/ 2.67:1（暗色），整条进度条会读成「全是空格」；
+                       /80 是 3.28:1，既过线又保留「比填充段淡一档」的层次。
+                       方括号是纯装饰，不受这条约束。
+
                        「紧贴 + 逐行对齐 + 整体居中」三个条件同时成立靠两件事：
                        数字列定宽取**本卡最长的那串**（见 numberGroupCols），
                        以及左右两格等分富余（见上面那段）。
@@ -776,8 +783,8 @@ watch(
                     class="grid min-w-max items-center gap-1"
                     :style="{ gridTemplateColumns: numberGroupCols }"
                   >
-                    <span class="font-mono text-[11px] leading-none tracking-tighter">
-                      <span class="text-muted-foreground/70">[</span><span class="text-muted-foreground">{{ barFilled(cp) }}</span><span class="text-muted-foreground/50">{{ barEmpty(cp) }}</span><span class="text-muted-foreground/70">]</span>
+                    <span class="font-mono text-xs leading-none tracking-tighter">
+                      <span class="text-muted-foreground/70">[</span><span class="text-muted-foreground">{{ barFilled(cp) }}</span><span class="text-muted-foreground/80">{{ barEmpty(cp) }}</span><span class="text-muted-foreground/70">]</span>
                     </span>
                     <span class="tabular-nums text-muted-foreground">
                       {{ cp.cur_value }}/{{ cp.limit_value }}
@@ -785,7 +792,7 @@ watch(
                   </div>
                   <div class="flex min-w-0 items-center justify-end gap-1.5">
                     <span
-                      class="shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-medium transition-colors"
+                      class="shrink-0 rounded-full px-1.5 py-0.5 text-xs font-medium transition-colors"
                       :class="checkPointStatusClass(cp)"
                     >
                       {{ checkPointStatus(cp) }}
@@ -821,7 +828,7 @@ watch(
           <div
             v-for="task in plainTasks"
             :key="task.task_id"
-            class="rounded-md border border-border/60 bg-background/40 p-2"
+            class="rounded-md border border-border/60 bg-surface-sunken p-2"
           >
             <div class="flex items-baseline justify-between gap-2">
               <span class="text-sm font-medium leading-snug">{{ task.title }}</span>
@@ -831,7 +838,7 @@ watch(
                   {{ task.progress }} / {{ task.target }}
                 </span>
                 <span
-                  class="rounded-full px-1.5 py-0.5 text-[11px] font-medium transition-colors"
+                  class="rounded-full px-1.5 py-0.5 text-xs font-medium transition-colors"
                   :class="statusClass(task.status)"
                 >
                   {{ task.status }}
@@ -864,8 +871,8 @@ watch(
                   class="grid min-w-max items-center gap-1"
                   :style="{ gridTemplateColumns: numberGroupCols }"
                 >
-                  <span class="font-mono text-[11px] leading-none tracking-tighter">
-                    <span class="text-muted-foreground/70">[</span><span class="text-muted-foreground">{{ barFilled(cp) }}</span><span class="text-muted-foreground/50">{{ barEmpty(cp) }}</span><span class="text-muted-foreground/70">]</span>
+                  <span class="font-mono text-xs leading-none tracking-tighter">
+                    <span class="text-muted-foreground/70">[</span><span class="text-muted-foreground">{{ barFilled(cp) }}</span><span class="text-muted-foreground/80">{{ barEmpty(cp) }}</span><span class="text-muted-foreground/70">]</span>
                   </span>
                   <span class="tabular-nums text-muted-foreground">
                     {{ cp.cur_value }}/{{ cp.limit_value }}
@@ -873,7 +880,7 @@ watch(
                 </div>
                 <div class="flex min-w-0 items-center justify-end gap-1.5">
                   <span
-                    class="shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-medium transition-colors"
+                    class="shrink-0 rounded-full px-1.5 py-0.5 text-xs font-medium transition-colors"
                     :class="checkPointStatusClass(cp)"
                   >
                     {{ checkPointStatus(cp) }}

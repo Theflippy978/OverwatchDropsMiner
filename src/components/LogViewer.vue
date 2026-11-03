@@ -5,6 +5,7 @@ import type { StoredLog } from "@/stores/logs";
 import { useAccountsStore } from "@/stores/accounts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
 
 const logsStore = useLogsStore();
@@ -328,6 +329,18 @@ const logRows = computed<LogRow[]>(() => {
   return rows;
 });
 
+const searchText = ref("");
+
+/** 日志文本搜索：对账号筛选后的行做不区分大小写的子串匹配，
+ *  只过滤展示层，不改动 logsStore 的任何状态。
+ *  每行都对 message 现算 —— rowCache 里没有 message 的缓存，
+ *  而搜索词随时在变，缓存命中率归零，直接扫更简单。 */
+const visibleRows = computed<LogRow[]>(() => {
+  const q = searchText.value.trim().toLowerCase();
+  if (!q) return logRows.value;
+  return logRows.value.filter((r) => r.log.message.toLowerCase().includes(q));
+});
+
 function handleClear() {
   const filterId = logsStore.filterAccountId;
   if (filterId) {
@@ -335,6 +348,8 @@ function handleClear() {
   } else {
     logsStore.clear();
   }
+  // 日志已清空时搜索词留着只会让面板停在「无匹配」的死态，一并清掉。
+  searchText.value = "";
 }
 </script>
 
@@ -345,16 +360,25 @@ function handleClear() {
        日志面板才能吃到窗口的全部剩余高度（否则空白留在卡外）。
        这与「不要加 h-full」不矛盾：h-full 是相对 main 全文高度（会冲出
        main），这里要的是「占满本卡被分配到的高度」，由 flex 链给出。 -->
-  <Card class="card-hover flex min-h-0 flex-col">
+  <Card class="card-frame-hover flex min-h-0 flex-col">
     <!-- 卡头是 shrink-0：高度固定，日志面板的伸缩全部由下方内容区承担。
          面板此前的 translateY(-8px) 已删，那个 transform 会与卡头下内边距
          抵消成「零间距」，让「全部账号」的下边框与面板上边框叠在一起。 -->
     <CardHeader class="shrink-0 px-4 pb-2 pt-2">
       <div class="flex items-center justify-between gap-2">
-        <!-- 与另两张卡统一为 15px + font-semibold（原为 11pt + font-bold，
-             既与正文几乎同大、字重又与 AccountList 不一致）。 -->
-        <CardTitle class="text-[15px] font-semibold">运行日志</CardTitle>
+        <!-- 卡标题走组件默认档（14px semibold），与其他卡一致
+             （原为 11pt + 粗体，既与正文几乎同大、字重又与 AccountList 不一致）。 -->
+        <CardTitle>运行日志</CardTitle>
         <div class="flex items-center gap-2">
+          <!-- 日志文本搜索：控制台类产品的标配。只过滤**展示**，
+               与左边的账号筛选互不干涉 —— 搜索词作用于账号筛选后的结果集，
+               清空按钮会一并清掉搜索词，避免「看起来空了其实还有日志」。 -->
+          <Input
+            v-model="searchText"
+            placeholder="搜索日志…"
+            aria-label="搜索日志"
+            class="h-7 w-36 text-xs"
+          />
           <!-- 换成自绘 Select 是为了与「添加账号」菜单共用同一套进出场动画：
                原生 select 的展开列表由系统绘制，CSS 管不到它，风格会割裂。
                换来的代价有两条，都不要忘记：
@@ -381,9 +405,9 @@ function handleClear() {
             </SelectItem>
           </Select>
           <Button
-            size="sm"
+            size="xs"
             variant="ghost"
-            class="h-7 rounded-md px-3 text-xs text-muted-foreground"
+            class="px-3 text-muted-foreground"
             @click="handleClear"
           >
             清空
@@ -420,7 +444,7 @@ function handleClear() {
         ref="scrollRef"
         role="log"
         aria-label="运行日志"
-        class="log-panel min-h-0 flex-1 overflow-y-auto rounded-md border border-input bg-input/40"
+        class="log-panel min-h-0 flex-1 overflow-y-auto rounded-md border border-input bg-surface-sunken"
       >
         <!-- 空态用 absolute inset-0 撑满面板再 flex 居中。
              面板的高度来自 flex 链（Card flex-col → CardContent flex-1 →
@@ -433,20 +457,28 @@ function handleClear() {
         >
           暂无日志
         </div>
+        <!-- 有日志但搜索词没有命中任何一行：与「暂无日志」同款居中样式，
+             但语义不同 —— 告诉用户问题出在搜索词而不是日志真的为空。 -->
+        <div
+          v-else-if="visibleRows.length === 0"
+          class="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground"
+        >
+          无匹配日志
+        </div>
         <div v-else class="space-y-0.5 p-1.5 font-mono text-xs">
-          <!-- 遍历 logRows（已缓存的派生数据）而不是 filteredLogs：
+          <!-- 遍历 visibleRows（账号筛选 + 文本搜索，再套时间/分段缓存）：
                时间格式化与结构化分段都在 computed 里按 seq 缓存，
                模板只负责渲染，不再逐行重跑正则与 ICU。 -->
           <!-- transition-colors：日志行 hover 变底色此前是瞬变，
                与账号行/菜单项那些有过渡的可点元素不一致（一行行扫过去时
                瞬变更像闪烁）。 -->
           <div
-            v-for="row in logRows"
+            v-for="row in visibleRows"
             :key="row.log.seq"
             class="flex min-h-[var(--log-row-h)] items-center gap-2 rounded px-1
                    leading-[var(--log-row-h)] transition-colors hover:bg-accent/40"
           >
-            <span class="shrink-0 tabular-nums text-muted-foreground/80">
+            <span class="shrink-0 tabular-nums text-muted-foreground">
               {{ row.time }}
             </span>
             <span

@@ -85,9 +85,10 @@ const THEME_KEY = "ui/theme";
  *  历史注释曾写「conf 的 minWidth 是外框宽度、conf 要比客户区下限多 14」，
  *  那是**反的**，会让后续维护者把下限算错 14px，已更正。
  *  实际影响：按旧假设「1030 → 客户区 1016」推导，而真实客户区就是 1030 ——
- *  即当前值比原推导**更宽裕**，因此 1030 / 868 保持不变（偏保守是安全的）。
+ *  即当前值比原推导**更宽裕**，因此宽度下限维持 1030 不变（偏保守是安全的；
+ *  高度下限此后另有调整，见下方 868 → 880 段）。
  *
- *  1030 × 868 的来历：
+ *  1030 的来历（高度推导在下方，终点见 868 → 880 段）：
  *  宽度取「侧栏拉满 420 + 右列四区块 min-content 的最大值」，
  *  挂宝进度卡（检查点行 72 / 240 / 163 + 缩进与内边距）实测需要 538，
  *  配置卡 518，取 538。还必须算进去的一个扣减：
@@ -107,9 +108,14 @@ const THEME_KEY = "ui/theme";
  *  **868 是推算值，不是实测值**（860 才是 CDP 逐档扫描实测的），
  *  待真机验收；且上面的宽度推导已按正确语义复核过，无需再减 14px。
  *  首次启动尺寸与此无关（tauri.conf.json 的 width/height 是 1240×900）。
- *  必须与 src-tauri/tauri.conf.json 的 minWidth/minHeight 同源。 */
+ *  必须与 src-tauri/tauri.conf.json 的 minWidth/minHeight 同源。
+ *
+ *  **868 → 880**：右列行间距从 10px 收口到 16px（与卡内边距一致），
+ *  三行两条缝隙各 +6，内容总高 +12px；868 + 12 = 880，仍是 4 的倍数。
+ *  tauri.conf.json 的 minHeight 已同步改为 880（同源，一处不同步就会出现
+ *  「窗口能缩到布局已经溢出」或「缩不下去」的偏差）。 */
 const MIN_WINDOW_WIDTH = 1030;
-const MIN_WINDOW_HEIGHT = 868;
+const MIN_WINDOW_HEIGHT = 880;
 
 /** 窗口几何记忆的 localStorage key（值统一为逻辑像素 dip） */
 const GEOMETRY_KEY = "window_geometry";
@@ -959,9 +965,14 @@ watchThrottled(
           <!-- SplitterPanel 会给自己挂一条 inline 的 overflow: hidden
                （reka 的 computePanelFlexBoxStyle 硬编码），inline 优先于 class，
                所以滚动不能写在面板自己身上 —— 交给里面这一层，与 Splitter 解耦。 -->
+          <!-- 行间距 16px（4px 网格）：与卡内边距同档。此前 10px 偏小，
+               三行两条缝隙在最小高度推导里按此重新累计（+12px），
+               见 MIN_WINDOW_HEIGHT 注释块的 868 → 880 段落。
+               外层 padding 保持 10px 不动 —— 面板外缘与窗口边缘的留白
+               不属于这次收口范围，动它会连带推翻窗口高度推导。 -->
           <div
             class="grid h-full min-h-0 scroll-hidden content-start grid-rows-[auto_auto_1fr]
-                   gap-2.5 overflow-y-auto p-2.5"
+                   gap-4 overflow-y-auto p-2.5"
           >
             <ConfigForm class="row-span-1" />
 
