@@ -3,7 +3,7 @@
 </p>
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL%20v3-blue.svg" alt="License: GPL v3"></a>
-  <a href="https://github.com/Theflippy978/OverwatchDropsMiner/releases"><img src="https://img.shields.io/badge/version-1.2.1-2ea44f.svg" alt="Version 1.2.1"></a>
+  <a href="https://github.com/Theflippy978/OverwatchDropsMiner/releases"><img src="https://img.shields.io/badge/version-1.3.0-2ea44f.svg" alt="Version 1.3.0"></a>
   <a href="https://tauri.app"><img src="https://img.shields.io/badge/Tauri-2-24C8DB.svg" alt="Tauri 2"></a>
   <a href="https://vuejs.org"><img src="https://img.shields.io/badge/Vue-3-42b883.svg" alt="Vue 3"></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.14-3776AB.svg" alt="Python 3.14"></a>
@@ -50,7 +50,7 @@
 ### 方式一：下载发布版（推荐）
 
 前往 [Releases](https://github.com/Theflippy978/OverwatchDropsMiner/releases) 下载
-`OverwatchDropsMiner-win-v1.2.1.zip`（约 47.6 MB），**解压即用、免安装**。
+`OverwatchDropsMiner-win-v1.3.0.zip`（约 47.3 MB），**解压即用、免安装**。
 
 压缩包内含两个文件，**必须放在同一目录**（解压后默认就在一起，请勿只复制其中一个）：
 
@@ -69,7 +69,7 @@
 每个 Release 的正文里都附有该版本的 SHA256，对照即可：
 
 ```powershell
-Get-FileHash .\OverwatchDropsMiner-win-v1.2.1.zip -Algorithm SHA256
+Get-FileHash .\OverwatchDropsMiner-win-v1.3.0.zip -Algorithm SHA256
 ```
 
 </details>
@@ -324,9 +324,9 @@ Cookie 可能已过期。重新用「扫码登录」或「浏览器自动捕获�
 
 | 项 | 值 |
 | :--- | :--- |
-| 当前版本 | **v1.2.1** |
-| 发布包 | `OverwatchDropsMiner-win-v1.2.1.zip`（47.6 MB） |
-| 包内文件 | `overwatch-drops-miner.exe`（10.2 MB）+ `python_sidecar.exe`（44.7 MB） |
+| 当前版本 | **v1.3.0** |
+| 发布包 | `OverwatchDropsMiner-win-v1.3.0.zip`（47.3 MB） |
+| 包内文件 | `overwatch-drops-miner.exe`（10.2 MB）+ `python_sidecar.exe`（44.5 MB） |
 | 平台 | Windows 10 / 11（x64） |
 | 校验值 | 见 [Release 页](https://github.com/Theflippy978/OverwatchDropsMiner/releases) 正文的 SHA256 |
 
