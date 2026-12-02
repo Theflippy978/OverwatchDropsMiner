@@ -6,8 +6,8 @@
  *  输入框允许填的值与保存时校验的值不一致。
  *  现在这些地方都从这里 import，改一次全生效。
  *
- *  ⚠ 与后端同源：本文件每一项都对应 `python_sidecar/backend/constants.py`
- *  里的同名常量（线程上限对应 config.py 的 MAX_TOTAL_CONNECTIONS）。
+ *  ⚠ 与后端同源：本文件每一项都对应 Rust 侧 `src-tauri/src/backend/constants.rs`
+ *  里的同名常量（线程上限对应 MAX_TOTAL_CONNECTIONS）。
  *  跨语言无法共用一个文件，所以各留一份 —— 改这里的任何一个，必须同步后端那份。
  */
 

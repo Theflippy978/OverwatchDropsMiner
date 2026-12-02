@@ -167,7 +167,7 @@ const showCloseBlocked = ref(false);
 /** 关闭时保存配置失败的原因（空串 = 无失败），供 UI 提示用户 */
 const configSaveFailed = ref("");
 
-/** 关闭链路的兜底配置快照：save() 可能因 sidecar 故障/超时失败甚至
+/** 关闭链路的兜底配置快照：save() 可能因后端 IPC 故障/超时失败甚至
     窗口被强杀，写 localStorage 保证用户编辑不会静默丢失。 */
 const CONFIG_STASH_KEY = "config_stash";
 
@@ -228,12 +228,12 @@ const selectedAccount = computed(
 );
 
 onMounted(async () => {
-  // 几何恢复与关闭钩子不依赖 sidecar IPC，必须最先就位：
-  // 否则 sidecar 冷启动慢/失败时，窗口既不按记忆位置恢复，关闭也不保存
+  // 几何恢复与关闭钩子不依赖后端 IPC，必须最先就位：
+  // 否则后端冷启动慢/失败时，窗口既不按记忆位置恢复，关闭也不保存
   registerCloseHandler();
 
   // 主题必须在窗口显示之前定好。原先它排在 4 次 await（含一次完整
-  // sidecar 往返的 fetchAccounts）之后，而 restoreWindowGeometry 只需
+  // IPC 往返的 fetchAccounts）之后，而 restoreWindowGeometry 只需
   // 2 次 IPC 就会 .finally(showWindow) —— 结果暗色用户每次启动都先看到
   // 一闪而过的白底。主题解析与应用是纯同步 + localStorage，不需要 await。
   applySavedTheme();
@@ -365,12 +365,12 @@ function registerCloseHandler() {
       // 该告警是永不可达的死代码。
       if (!r || r.closed !== true) {
         // 仅告警仍继续关闭，不阻塞（沿用 Qt 时代的行为）
-        console.warn("sidecar 未在预算时间内干净退出，浏览器/驱动进程可能残留，请手动检查任务管理器。");
+        console.warn("后端未在预算时间内干净退出，浏览器/驱动进程可能残留，请手动检查任务管理器。");
         logsStore.addLog({
           timestamp: new Date().toISOString(),
           account_id: null,
           level: "warning",
-          message: "关闭时 sidecar 未干净退出，浏览器进程可能残留，请检查任务管理器",
+          message: "关闭时后端未干净退出，浏览器进程可能残留，请检查任务管理器",
         });
       }
       try {
@@ -392,12 +392,12 @@ function registerCloseHandler() {
 useIntervalFn(() => {
   if (!anyRunning.value) return;
   // in-flight 去重：任一账号响应超 2s 时，tick 会无上限地叠加并发
-  // invoke，把 Rust 侧 tokio 工作线程与 sidecar 都压垮。
+  // invoke，把后端 tokio 工作线程都压垮。
   if (configSyncInFlight) return;
   configSyncInFlight = true;
   invoke("sync_config_to_miners")
     .catch((e) => {
-      // 原来完全吞掉错误：sidecar 挂掉时用户只看到「改了配置不生效」，
+      // 原来完全吞掉错误：后端挂掉时用户只看到「改了配置不生效」，
       // 没有任何线索。
       console.error("同步配置到矿工失败:", e);
     })
@@ -448,7 +448,7 @@ useIntervalFn(() => {
  * 更新检查。
  *
  * 两条调用路径，只有 force 不同：
- * - 启动 3s 后自动检查（force=false）：受 sidecar 侧 update_channel 门禁约束，
+ * - 启动 3s 后自动检查（force=false）：受后端 update_channel 门禁约束，
  *   dev 渠道不去打扰 GitHub API（未认证限流 60 次/小时）；**不成功也不吭声**
  *   （启动阶段弹错误只会干扰用户点账号）。
  * - 标题栏按钮手动检查（force=true）：绕过**渠道**门禁真去查一次；无论成败
@@ -498,7 +498,7 @@ async function checkUpdate(force = false) {
       const upToDate = result.status === "up_to_date";
       // **胶囊只显示后端的 message**，detail 不许拼进来。
       // 胶囊是定宽的，宽度预算只在后端常量里写一份
-      // （python_sidecar/backend/constants.py 的 CAPSULE_MESSAGE_MAX_CHARS，
+      // （Rust 侧 backend/constants.rs 的 CAPSULE_MESSAGE_MAX_CHARS，
       // 像素真相见 TitleBar.vue 的胶囊注释），这里不复述数字。
       // 而 detail 是「HTTP 403」这类排障信息，长度不可控；拼上去必然溢出 ——
       // 2026-10-13 用户报告「还是显示超过 6 个字」，就是因为上一版在这里

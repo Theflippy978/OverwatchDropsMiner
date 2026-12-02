@@ -23,7 +23,7 @@ const props = defineProps<{
 const downloading = ref(false);
 const error = ref("");
 
-/** release_url 来自 sidecar 的 check_update 响应，Rust 侧已做
+/** release_url 来自后端 check_update 响应，Rust 侧已做
     host 前缀白名单（GitHub 系）。这里再校验一次协议：
     opener 插件虽已限制 scheme 为 http/https/mailto/tel（file:// 被挡），
     但组件作为通用组件不该对 URL 放任不管。 */

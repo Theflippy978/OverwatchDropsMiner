@@ -106,7 +106,7 @@ async function toggleMaximize() {
 
 async function close() {
   // 不直接调 win.close()：关闭要走 App.vue 的 registerCloseHandler 链路
-  // （存配置 → 存几何 → 通知 sidecar 退出），那里已注册 onCloseRequested
+  // （存配置 → 存几何 → 通知后端退出），那里已注册 onCloseRequested
   // 并 preventDefault。直接 close() 同样会触发该事件，行为一致。
   await win.close();
 }

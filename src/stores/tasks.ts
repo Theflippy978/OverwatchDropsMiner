@@ -340,7 +340,7 @@ export const useTasksStore = defineStore("tasks", () => {
     if (accountTasks.claiming) {
       // 只排队一次：领取一轮动辄十几秒，用户会连点。claimQueued 是布尔，
       // 连点 N 次与点 1 次等价 —— 否则 N 次点击排成 N 轮领取，
-      // 每轮都重新下发一遍 request，多账号时足以压垮 sidecar。
+      // 每轮都重新下发一遍 request，多账号时足以压垮后端。
       accountTasks.claimQueued = true;
       return;
     }
@@ -357,7 +357,7 @@ export const useTasksStore = defineStore("tasks", () => {
           success: boolean;
           skipped: boolean;
           /** B站任务状态，领取成功为 TASK_STATUS_CLAIMED。
-              sidecar 不缓存检查点状态，随后的 refresh_tasks 拿回来的仍是
+              后端不缓存检查点状态，随后的 refresh_tasks 拿回来的仍是
               TASK_STATUS_COMPLETED，UI 要显示「已领取」只能靠这里。 */
           status: number;
           message: string;

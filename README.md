@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="img/hero.svg" width="100%" alt="守望先锋直播掉宝助手 —— Tauri 2 + Vue 3 桌面端，Python sidecar 执行 B 站直播掉宝挂机">
+  <img src="img/hero.svg" width="100%" alt="守望先锋直播掉宝助手 —— Tauri 2 + Vue 3 桌面端，Rust 后端执行 B 站直播掉宝挂机">
 </p>
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL%20v3-blue.svg" alt="License: GPL v3"></a>
-  <a href="https://github.com/Theflippy978/OverwatchDropsMiner/releases"><img src="https://img.shields.io/badge/version-1.3.0-2ea44f.svg" alt="Version 1.3.0"></a>
+  <a href="https://github.com/Theflippy978/OverwatchDropsMiner/releases"><img src="https://img.shields.io/badge/version-1.4.0-2ea44f.svg" alt="Version 1.4.0"></a>
   <a href="https://tauri.app"><img src="https://img.shields.io/badge/Tauri-2-24C8DB.svg" alt="Tauri 2"></a>
   <a href="https://vuejs.org"><img src="https://img.shields.io/badge/Vue-3-42b883.svg" alt="Vue 3"></a>
-  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.14-3776AB.svg" alt="Python 3.14"></a>
+  <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/Rust-backend-dea584.svg" alt="Rust backend"></a>
   <img src="https://img.shields.io/badge/Platform-Windows-0078D4.svg" alt="Platform: Windows">
 </p>
 <p align="center">
@@ -50,18 +50,9 @@
 ### 方式一：下载发布版（推荐）
 
 前往 [Releases](https://github.com/Theflippy978/OverwatchDropsMiner/releases) 下载
-`OverwatchDropsMiner-win-v1.3.0.zip`（约 47.3 MB），**解压即用、免安装**。
+`OverwatchDropsMiner-win-v1.4.0.zip`（约 8.2 MB），**解压即用、免安装**。
 
-压缩包内含两个文件，**必须放在同一目录**（解压后默认就在一起，请勿只复制其中一个）：
-
-| 文件 | 大小 | 作用 |
-| :--- | ---: | :--- |
-| `overwatch-drops-miner.exe` | 10.2 MB | 主程序，双击启动 |
-| `python_sidecar.exe` | 44.7 MB | Python 后端，由主程序自动拉起 |
-
-> [!IMPORTANT]
-> 只复制主程序会因找不到 `python_sidecar.exe` 而无法启动。
-> 两者是配套的，**不要分开移动或单独重命名**。
+压缩包内是单个 `overwatch-drops-miner.exe`（23.5 MB），双击即可启动，无需额外配套文件。
 
 <details>
 <summary><b>校验下载完整性</b></summary>
@@ -69,7 +60,7 @@
 每个 Release 的正文里都附有该版本的 SHA256，对照即可：
 
 ```powershell
-Get-FileHash .\OverwatchDropsMiner-win-v1.3.0.zip -Algorithm SHA256
+Get-FileHash .\OverwatchDropsMiner-win-v1.4.0.zip -Algorithm SHA256
 ```
 
 </details>
@@ -79,7 +70,7 @@ Get-FileHash .\OverwatchDropsMiner-win-v1.3.0.zip -Algorithm SHA256
 <details>
 <summary><b>展开：源码运行与打包步骤</b></summary>
 
-**环境要求**：Windows 10/11 · Node.js 20.19+ 或 22.12+ · pnpm · Python 3.14 · Rust 工具链（含 MSVC）
+**环境要求**：Windows 10/11 · Node.js 20.19+ 或 22.12+ · pnpm · Rust 工具链（含 MSVC）
 
 ```powershell
 git clone https://github.com/Theflippy978/OverwatchDropsMiner.git
@@ -89,33 +80,15 @@ pnpm install
 pnpm tauri dev          # 开发模式
 ```
 
-**打包发布版**：
+**打包发布版**（单个 exe）：
 
 ```powershell
-# 第 1 步：把 Python sidecar 打成独立 exe
-# --name 必须带 -x86_64-pc-windows-msvc 后缀，Tauri 的 externalBin 按这个名字找它；
-# --paths . 也不能省，否则 python_sidecar.backend.* 的绝对导入解析失败。
-python -m PyInstaller --onefile --clean --noconfirm `
-    --name python_sidecar-x86_64-pc-windows-msvc `
-    --distpath src-tauri/binaries --workpath build/pyinstaller --specpath build/pyinstaller `
-    --paths . `
-    --hidden-import selenium.webdriver.edge.options `
-    --hidden-import selenium.webdriver.edge.service `
-    --hidden-import selenium.webdriver.edge.webdriver `
-    python_sidecar/main.py
-
-# 第 2 步：构建主程序（会带上一步的 sidecar）
 pnpm tauri build
 ```
 
-> [!WARNING]
-> **`pnpm tauri build` 自己不会重新打包 Python** —— 它只编译 Rust 并复制
-> `src-tauri/binaries/` 里已有的 sidecar。改过 `python_sidecar/` 却跳过第 1 步，
-> 会得到「构建成功、行为没变」的产物。
->
-> 第 1 步的产物必须落在 `src-tauri/binaries/` 且带 triple 后缀；
-> 若写成裸 `--name python_sidecar`，会产出 `binaries/python_sidecar.exe` 这个
-> 没人取用的孤儿文件，程序照旧跑旧代码。
+> [!NOTE]
+> 业务逻辑已全部编译进主程序，交付物是单个 `overwatch-drops-miner.exe`。
+> 上面是源码构建命令；项目本地的门禁与产物新鲜度校验脚本只在开发者机器上使用，不随仓库分发。
 
 </details>
 
@@ -166,22 +139,18 @@ pnpm tauri build
 
 ```mermaid
 flowchart LR
-    A["Vue 3 前端<br/>（界面与状态）"] -- "Tauri invoke" --> B["Rust 层<br/>commands.rs"]
-    B -- "stdin / stdout<br/>JSON-RPC" --> C["Python sidecar<br/>python_sidecar/"]
-    C -- "HTTPS" --> D["B 站 API"]
-    C -. "事件推送" .-> B
-    B -. "emit" .-> A
+    A["Vue 3 前端<br/>（界面与状态）"] -- "Tauri invoke" --> B["Rust 后端<br/>commands.rs → backend/"]
+    B -- "HTTPS" --> C["B 站 API"]
+    B -. "emit 事件" .-> A
 ```
 
 <details>
-<summary><b>展开：IPC 与进程管理细节</b></summary>
+<summary><b>展开：IPC 与事件细节</b></summary>
 
-- **通信链路**：前端 ←(invoke)→ Rust ←(stdin/stdout JSON-RPC)→ Python sidecar。
-  请求/响应信封键为 `rid`，与业务字段 `id`（账号 id）严格分离。
-- **日志通道**：`stdout` 只承载 JSON 协议，日志统一走 `stderr`，避免污染协议。
-- **进程回收**：Rust 侧创建 `KILL_ON_JOB_CLOSE` 的 Job Object 并在 spawn 后挂接
-  sidecar —— 主进程被任务管理器强杀或崩溃时，内核会自动回收 sidecar，
-  不会留下孤儿进程。
+- **通信链路**：前端 ←(invoke)→ Rust commands.rs → backend/（同进程直调，无独立后端进程）。
+  请求/响应结构与前端 DTO 同构，命令契约由静态对照脚本双向校验。
+- **事件推送**：挂宝状态、任务进度、日志等由 Rust 业务层直接 emit 给前端，无跨进程信封。
+- **单 exe 交付**：全部业务逻辑编译进主程序，无需任何配套文件或外部运行时。
 
 </details>
 
@@ -201,10 +170,12 @@ OverwatchDropsMiner/
 │   └── src/
 │       ├── lib.rs                # Builder 配置 + 命令注册
 │       ├── main.rs               # 入口
-│       └── commands.rs           # 命令实现 + SidecarManager（进程 / IPC）
-├── python_sidecar/               # Python sidecar（全部业务代码）
-│   ├── main.py                   # IPC 主循环与命令分发
-│   └── backend/                  # 挂宝 / 账号 / 浏览器嗅探 / B 站客户端
+│       ├── commands.rs           # 命令实现 + 业务分发
+│       └── backend/              # 全部业务逻辑（app / client / miner / sniff）
+│           ├── app/              # 命令服务层
+│           ├── client/           # B 站 API 客户端
+│           ├── miner/            # 挂宝核心
+│           └── sniff/            # 浏览器嗅探
 └── img/                          # README 素材（hero.svg / run.png / app.ico）
 ```
 
@@ -218,8 +189,8 @@ OverwatchDropsMiner/
 | 前端 | [Vue 3](https://vuejs.org) + TypeScript + Vite + [Tailwind CSS v4](https://tailwindcss.com) |
 | UI 组件 | [shadcn-vue](https://www.shadcn-vue.com)（底层 reka-ui） |
 | 状态管理 | [Pinia](https://pinia.vuejs.org) |
-| 后端 | Python 3.14 sidecar（stdin/stdout JSON-RPC） |
-| 打包 | PyInstaller（sidecar）+ Tauri（主程序） |
+| 后端 | Rust（编译进 Tauri 主进程，无独立后端进程） |
+| 打包 | Tauri build（单 exe） |
 
 ---
 
@@ -276,7 +247,7 @@ Cookie 可能已过期。重新用「扫码登录」或「浏览器自动捕获�
 <details>
 <summary><b>日志出现乱码</b></summary>
 
-确保以 UTF-8 运行；程序内部已强制 `PYTHONIOENCODING=utf-8`，正常启动不应出现。
+程序内部统一使用 UTF-8，正常启动不应出现乱码。
 若仍乱码，请附上日志提交 Issue。
 
 </details>
@@ -284,7 +255,7 @@ Cookie 可能已过期。重新用「扫码登录」或「浏览器自动捕获�
 <details>
 <summary><b>程序启动即闪退</b></summary>
 
-先确认 `python_sidecar.exe` 与主程序在同一目录（见上方 IMPORTANT 提示）。
+先确认 `overwatch-drops-miner.exe` 完整、未被安全软件误删。
 若目录正确仍闪退，可能是安全软件拦截了 WebView2 创建 —— 将程序目录加入信任列表后重试。
 
 </details>
@@ -292,7 +263,7 @@ Cookie 可能已过期。重新用「扫码登录」或「浏览器自动捕获�
 <details>
 <summary><b>怎么升级到新版本</b></summary>
 
-下载新的 zip，解压后**覆盖旧目录里的两个 exe** 即可。或者点击程序右上角的更新按钮，
+下载新的 zip，解压后**用新 exe 覆盖旧文件**即可。或者点击程序右上角的更新按钮，
 按提示前往下载页面。
 
 配置、账号、以及你拖出来的账号顺序都不会丢 —— 它们存在
@@ -324,9 +295,9 @@ Cookie 可能已过期。重新用「扫码登录」或「浏览器自动捕获�
 
 | 项 | 值 |
 | :--- | :--- |
-| 当前版本 | **v1.3.0** |
-| 发布包 | `OverwatchDropsMiner-win-v1.3.0.zip`（47.3 MB） |
-| 包内文件 | `overwatch-drops-miner.exe`（10.2 MB）+ `python_sidecar.exe`（44.5 MB） |
+| 当前版本 | **v1.4.0** |
+| 发布包 | `OverwatchDropsMiner-win-v1.4.0.zip`（8.2 MB） |
+| 包内文件 | `overwatch-drops-miner.exe`（23.5 MB，单 exe） |
 | 平台 | Windows 10 / 11（x64） |
 | 校验值 | 见 [Release 页](https://github.com/Theflippy978/OverwatchDropsMiner/releases) 正文的 SHA256 |
 

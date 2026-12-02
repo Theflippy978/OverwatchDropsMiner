@@ -10,7 +10,7 @@ import { formatIpcError } from "@/lib/ipc-error";
 export const useAccountsStore = defineStore("accounts", () => {
   const accounts = ref<Account[]>([]);
   const loading = ref(false);
-  /** 加载/操作错误。缺了它，sidecar 起不来时 accounts 保持 []，
+  /** 加载/操作错误。缺了它，后端起不来时 accounts 保持 []，
       组件会渲染「暂无账号」，把故障伪装成空状态。 */
   const error = ref("");
   const selectedAccountId = ref<string | null>(null);
@@ -122,7 +122,7 @@ export const useAccountsStore = defineStore("accounts", () => {
     return await invoke<string>("browser_capture", { browser });
   }
 
-  // 监听 sidecar 转发的账号状态事件（幂等）
+  // 监听后端转发的账号状态事件（幂等）
   async function initListeners() {
     if (initialized) return;
     initialized = true;

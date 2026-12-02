@@ -1,16 +1,14 @@
-# ruff 是本项目唯一的 Python 静态门禁。它与测试互补：未定义名（F821）
-# 这类错误只在异常路径上可达，测试正常时永远碰不到，而一旦触发就会在
-# 异常处理里二次抛异常，把真实错误盖掉。
+# ruff 是本项目唯一的 Python 静态门禁（Python 现只用于测试脚本）。它与测试互补：
+# 未定义名（F821）这类错误只在异常路径上可达，测试正常时永远碰不到，
+# 而一旦触发就会在异常处理里二次抛异常，把真实错误盖掉。
 #
-# 本文件首次启用时立刻抓出两个真 bug：
-#   * python_sidecar/main.py 有 8 处 `logger.xxx()`，但模块并无同名全局
-#     （原先只有函数内的局部 logger），全部位于 except 分支；
-#   * 同文件 handle_command 的 except 分支引用了不存在的 `request`
-#     （形参名是 command）—— 只在 handler 抛异常时可达，故零测试覆盖。
+# 本文件首次启用时立刻抓出过两个「只在 except 分支可达」的真 bug
+# （未定义的局部 logger、except 分支里写错的形参名）——这类缺陷
+# 恰好是它与测试互补的理由。
 
 target-version = "py312"
 line-length = 100
-# python_sidecar/ 是唯一的 Python 源码目录，其余都是产物或外部依赖
+# Python 源码只剩测试脚本；其余目录是产物、外部依赖或已退役语言的源码
 exclude = [
     ".recycle",
     ".ptmp",

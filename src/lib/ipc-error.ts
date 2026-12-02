@@ -5,7 +5,7 @@
  * （`error.value = `加载账号失败: ${e}``），而 `e` 来自 Rust 的
  * `Result<_, String>`，内容是**给开发者看的**：
  *
- *   sidecar 命令 get_accounts 超时（30s 未响应）
+ *   后端命令 get_accounts 超时（30s 未响应）
  *
  * 用户看到的是这种中英混杂的内部措辞，既不知道发生了什么、
  * 也不知道该做什么。而同一个 `${e}` 在别处又可能是本地
@@ -22,11 +22,12 @@
  *  宁可露出内部措辞，也不要编一个可能误导的泛化说法。 */
 const FRIENDLY_RULES: Array<{ pattern: RegExp; message: string }> = [
   {
-    pattern: /sidecar 命令 .+ 超时/,
+    // 兼容旧 sidecar 文案（升级前残留的错误串）与新的后端文案
+    pattern: /(?:后端|sidecar) (?:命令 .+ )?超时/,
     message: "后台服务响应超时，请稍后重试",
   },
   {
-    pattern: /sidecar (未启动|未运行|已退出)|not running|failed to connect/i,
+    pattern: /(?:后端|sidecar) (?:未启动|未运行|已退出)|not running|failed to connect/i,
     message: "后台服务未就绪，请重启程序",
   },
   {

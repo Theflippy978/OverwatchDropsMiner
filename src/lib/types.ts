@@ -4,7 +4,7 @@ export interface Account {
   running: boolean;
 }
 
-// 注：原此处有一个 MinerConfig 接口（sidecar 端 config.json 的契约镜像），
+// 注：原此处有一个 MinerConfig 接口（后端 config.json 的契约镜像），
 // 2026-10-02 删除：全 src/ 无任何 import，Rust 侧同名结构体也已删除。
 // 两处维护同一份线格式而无人消费，是纯粹的腐化源。
 
@@ -44,7 +44,7 @@ export interface ProgressValues {
 
 /**
  * B站检查点与任务的 status 取值。镜像
- * python_sidecar/backend/constants.py，改动必须两侧同步。
+ * Rust 侧 src-tauri/src/backend/constants.rs，改动必须两侧同步。
  *
  * 收集在模块顶层而非散落各处：此前 6 这个字面量出现在 4 个文件里，
  * 任何一处漏改都会让「已完成」与「已领取」的判定漂移，且不会报错。

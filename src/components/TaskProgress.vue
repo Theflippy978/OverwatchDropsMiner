@@ -200,7 +200,7 @@ function statusClass(status: string) {
  * 「已领取」有两个来源，必须都认：
  * 1. 服务端 status 为 TASK_STATUS_CLAIMED；
  * 2. 本会话领取成功（handledIds 里有它）。B站接口对已领检查点仍可能
- *    返回「已完成」，sidecar 也不缓存检查点状态，所以只看服务端字段时，
+ *    返回「已完成」，后端也不缓存检查点状态，所以只看服务端字段时，
  *    用户刚领完奖励刷新一下又变回「已完成」。
  *
  * handledIds 是本会话的权威集合，与服务端字段取并集而不是互相覆盖。
@@ -455,7 +455,7 @@ const STATUS_REFRESH_INTERVAL_MS = 1000;
  *  useTimeoutPoll 的调度是 `await fn(); start()` —— **fn 落定之前不排下一次**。
  *  这正是原先 statusFetching + statusStale + finally 里那个「续跑定时器」
  *  手工实现的东西：setInterval 无条件 tick，慢响应时每次 tick 都撞上在途，
- *  而收尾时又立刻续跑一次 → 两条调度叠加，sidecar 越慢请求越密（正反馈）。
+ *  而收尾时又立刻续跑一次 → 两条调度叠加，后端越慢请求越密（正反馈）。
  *  交给它之后节奏严格落回固定周期，statusStale / staleRetryTimer /
  *  startStatusTimer / stopStatusTimer 这一整套簿记都不再需要。
  *
@@ -488,7 +488,7 @@ function clearWatchState() {
 // 时它们同时变化。分成两个 watch 会对同一个账号触发两次 handleRefresh ——
 // 第二次进入时 refreshing 已为 true，走 tasks.ts 的排队分支置
 // refreshQueued，链尾**真的会再跑一轮 refresh_tasks**，一次切换就是
-// 两次 sidecar 往返。
+// 两次 IPC 往返。
 //
 // immediate: true 替代原先 onMounted 里的那次调用（避免三处重复触发）。
 watch(

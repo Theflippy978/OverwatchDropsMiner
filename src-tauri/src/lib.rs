@@ -2,10 +2,16 @@
 // 原先 main.rs 持有全部逻辑、lib.rs 只有 7 行残缺副本，导致移动端入口
 // 下**全部命令**都不存在、dialog 插件未注册（而 capabilities 仍授予
 // dialog:default），两处配置也已经开始漂移。
-// （这里刻意不写死命令条数：写过「25 个」而实际一直是 26，条数随功能增删会漂移。）
+// （这里刻意不写死命令条数：写死数字会在功能增删时腐烂。）
+pub mod backend;
 pub mod commands;
 
-use tauri::Manager;
+use std::sync::Arc;
+
+use tauri::{Emitter, Manager};
+
+use crate::backend::app::AppService;
+use crate::backend::logging;
 
 /// AppUserModelID：影响任务栏分组与通知归属。
 /// 必须与 tauri.conf.json 的 identifier / productName 保持同源语义，
@@ -17,8 +23,24 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let app_handle = app.handle().clone();
-            app.manage(commands::SidecarManager::new(app_handle));
+            let service = AppService::new();
+            {
+                let handle = app.handle().clone();
+                // 后端只负责产生事件；窗口通道由这一处接线，未注册时后端静默。
+                let _ = logging::set_event_sink(Box::new(
+                    move |event: &str, data: serde_json::Value| {
+                        if let Err(error) = handle.emit(event, data) {
+                            eprintln!("转发事件失败: {}", error);
+                        }
+                    },
+                ));
+            }
+            app.manage(Arc::clone(&service));
+            // setup 运行在 Tauri 的异步运行时内，再套一层 spawn 可避免
+            // 运行时实现变化时轮询任务无处托管。
+            tauri::async_runtime::spawn(async move {
+                service.start_poll_loop();
+            });
             #[cfg(windows)]
             {
                 unsafe {
@@ -75,13 +97,5 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 
-    app.run(|app_handle, event| {
-        // 兜底：ExitRequested 时强制回收 sidecar。
-        // 覆盖前端超时直接 destroy、关闭流程中断等未走到 shutdown 命令的路径。
-        if let tauri::RunEvent::ExitRequested { .. } = event {
-            if let Some(manager) = app_handle.try_state::<commands::SidecarManager>() {
-                manager.force_kill();
-            }
-        }
-    });
+    app.run(|_, _| {});
 }

@@ -311,8 +311,7 @@ async function handleFetchRoom() {
     // 才会真正 invoke("auto_fetch_room_id")。
     // 原实现只 openUrl 一个**硬编码的第三方 UP 主主页**让用户手动复制：
     // pendingAction 永远到不了 executePendingAction，后端那条活的浏览器
-    // 嗅探链路（python_sidecar 的 _run_browser_sniff(kind="room")，约 90 行）
-    // 完全是死代码，按钮名与行为也正好相反。
+    // 嗅探链路完全是死代码，按钮名与行为也正好相反。
     async () => {
       pendingAction.value = "room";
       await showBrowserPicker();
@@ -347,7 +346,7 @@ async function handleFetchTaskIdsMode2() {
   }
   showConfirmAction(
     "自动获取任务ID（模式2）",
-    "即将打开浏览器自动获取任务ID，请打开有当前任务的直播间并等待页面加载完成。",
+    "即将打开浏览器自动获取任务ID。若 Edge 弹出「允许访问此设备上的其他应用和服务」提示，请点「允许」；然后打开有当前任务的直播间并等待页面加载完成。",
     async () => {
       pendingAction.value = "task2";
       await showBrowserPicker();

@@ -555,7 +555,7 @@ function handleBottomRemove() {
       >
         <!-- 骨架行而不是一行「加载中...」文字：
              窗口在 App.vue 的 restoreWindowGeometry 完成（2~4 次轻量 IPC）
-             后就显示，而账号列表要等一次完整的 sidecar 往返 —— 这段时间里
+             后就显示，而账号列表要等一次完整的 IPC 往返 —— 这段时间里
              左侧只有一句灰字，用户看到的是「一块什么都没有的区域」。
              骨架行按真实条目的结构（圆点 + 名字 + 按钮）占位，
              尺寸与真行一致，数据到位时不会发生布局跳动。
@@ -581,7 +581,7 @@ function handleBottomRemove() {
             <span class="skeleton h-7 w-16 shrink-0 rounded-md" />
           </div>
         </div>
-        <!-- 错误态：缺了它，sidecar 起不来时 accounts 保持 []，
+        <!-- 错误态：缺了它，后端起不来时 accounts 保持 []，
              下面会渲染「暂无账号」，把故障伪装成空列表 -->
         <div
           v-else-if="accountsStore.error"

@@ -29,7 +29,7 @@ function clampInt(value: string, defaultVal: number, min: number, max: number): 
  * 就发现 ID 列表变了，误以为配置被换掉（实测 save_config 回读确实重排）。
  * B站页面按时长升序展示，这个顺序是有信息量的。
  *
- * 与后端 `python_sidecar/backend/utils.py` 的 `dedupe_task_ids` 同口径。
+ * 与后端 Rust `src-tauri/src/backend/utils.rs` 的 `dedupe_task_ids` 同口径。
  */
 export function normalizeTaskIds(value: string): string {
   const parts = value
