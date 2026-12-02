@@ -843,6 +843,17 @@ const RELEASE_URL_ALLOWED_PREFIXES: &[&str] = &[
 ];
 
 #[tauri::command]
+pub async fn get_build_channel(
+    service: tauri::State<'_, Arc<AppService>>,
+) -> Result<String, String> {
+    let resp = call(service.as_ref(), "get_build_channel", json!({})).await?;
+    resp.get("channel")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .ok_or_else(|| "无效的渠道响应".to_string())
+}
+
+#[tauri::command]
 pub async fn check_update(
     force: Option<bool>,
     service: tauri::State<'_, Arc<AppService>>,

@@ -92,6 +92,7 @@ pub fn run() {
             commands::sync_config_to_miners,
             commands::shutdown,
             commands::check_update,
+            commands::get_build_channel,
             commands::detect_browsers,
         ])
         .build(tauri::generate_context!())

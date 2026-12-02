@@ -272,8 +272,16 @@ export const useConfigStore = defineStore("config", () => {
    * 保存负责落盘（重启后仍生效）。
    */
   async function setVerbose(verbose: boolean) {
+    const previous = config.value.verbose;
     config.value.verbose = verbose;
-    await invoke("set_verbose", { verbose });
+    try {
+      await invoke("set_verbose", { verbose });
+    } catch (e) {
+      // 不回滚会让复选框停在用户点的状态，而后端 verbose 没变：界面与日志行为
+      // 分叉，用户无法从界面判断当前到底是不是详细模式。
+      config.value.verbose = previous;
+      throw e;
+    }
   }
 
   return { config, loading, loadError, load, ensureLoaded, save, setVerbose };

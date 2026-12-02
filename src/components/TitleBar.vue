@@ -9,6 +9,7 @@
 import { ref, onMounted, onUnmounted, computed } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
+import { invoke } from "@tauri-apps/api/core";
 import {
   Users,
   Minus,
@@ -194,8 +195,11 @@ onMounted(async () => {
     void syncMaximized();
   });
   void getVersion()
-    .then((v) => {
-      version.value = `v${v}`;
+    .then(async (v) => {
+      // dev 渠道的开发版与 release 发布版外观必须可区分：否则拿开发版当正式版
+      // 排查问题时，会误以为「自动检查限流」等渠道相关行为在发布版也成立。
+      const channel = await invoke<string>("get_build_channel").catch(() => "release");
+      version.value = `v${v}${channel === "dev" ? " dev" : ""}`;
     })
     .catch(() => {
       // 非 Tauri 环境（dev server 直开）取不到版本，留空即可

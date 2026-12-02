@@ -78,7 +78,17 @@ impl AppService {
     }
 
     pub async fn set_verbose(&self, params: &Value) -> Value {
-        self.apply_verbose(param_bool(params, "verbose", false));
+        let verbose = param_bool(params, "verbose", false);
+        // 勾选即时生效若只改内存，config.json 仍是旧值：重启后前端读磁盘显示未勾选，
+        // 后端却按内存里的旧值继续输出详细日志，两处状态无法收敛。故一并落盘。
+        {
+            let mut data = super::write_config(&self.config);
+            data.verbose = verbose;
+        }
+        self.apply_verbose(verbose);
+        if let Err(error) = self.save_config_file() {
+            return json!({ "error": super::safe_error_text(error, "OSError") });
+        }
         json!({})
     }
 

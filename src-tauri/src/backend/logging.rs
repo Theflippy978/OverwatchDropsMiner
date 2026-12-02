@@ -73,6 +73,13 @@ fn target_of(file: &str) -> String {
 
 #[track_caller]
 pub fn emit(level: Level, message: impl AsRef<str>) {
+    // 详细日志关闭时丢弃 DEBUG：连接序号、心跳、握手细节是开发者排障用的，
+    // 普通用户只需看 INFO/WARN/ERROR 的必要信息。verbose 同时决定「是否显示 DEBUG」
+    // 和「格式是否带线程名/源码位置」，两者必须是同一个开关，否则会出现
+    // 「没勾选却显示带详细前缀的 DEBUG」这种自相矛盾的状态。
+    if level == Level::Debug && !verbose() {
+        return;
+    }
     let location = Location::caller();
     let body = message.as_ref();
     let formatted = if verbose() {

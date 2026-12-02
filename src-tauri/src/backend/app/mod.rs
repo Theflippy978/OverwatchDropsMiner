@@ -527,6 +527,7 @@ impl AppService {
             "sync_config_to_miners" => self.sync_config_to_miners().await,
             "shutdown" => self.shutdown().await,
             "check_update" => self.check_update(&params).await,
+            "get_build_channel" => self.get_build_channel().await,
             "detect_browsers" => self.detect_browsers().await,
             _ => json!({ "error": format!("未知命令: {command}") }),
         }

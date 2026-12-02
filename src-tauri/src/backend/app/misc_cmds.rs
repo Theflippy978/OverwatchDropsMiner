@@ -11,9 +11,9 @@ use crate::backend::notify::MultiPlatformNotifier;
 use crate::backend::update;
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-// 正式发布版走 release：允许每天一次的自动检查（有节流），手动点「检查更新」也真打 API。
-// 开发/调试期改回 dev 可彻底不打 API，避免未认证 60 次/小时配额被每次启动耗尽而长期限流。
-// 改渠道前先确认 should_auto_check_now 的每日节流仍在，否则 release 会每次启动都打 API。
+// release 渠道允许每天一次的自动检查（有 should_auto_check_now 节流）；手动 force 检查不受渠道影响。
+// 开发/调试期改回 dev：自动检查不打 GitHub API，避免未认证 60 次/小时配额被每次启动耗尽，
+// 之后连手动检查也会一直显示「更新检查被限流」。改渠道前须确认每日节流仍在，否则每次启动都打 API。
 const UPDATE_CHANNEL: &str = "release";
 const LATEST_RELEASE_API: &str =
     "https://api.github.com/repos/Theflippy978/OverwatchDropsMiner/releases/latest";
@@ -44,6 +44,12 @@ impl AppService {
             Ok(success) => json!({ "success": success }),
             Err(_) => json!({ "error": "发送通知超时（30 秒），请检查通知 URL 是否可达" }),
         }
+    }
+
+    /// 构建渠道：前端用它决定版本号是否带 dev 后缀。
+    /// 渠道只有 dev / release 两种，是编译期常量，无需参数。
+    pub async fn get_build_channel(&self) -> Value {
+        json!({ "channel": UPDATE_CHANNEL })
     }
 
     pub async fn check_update(&self, params: &Value) -> Value {
