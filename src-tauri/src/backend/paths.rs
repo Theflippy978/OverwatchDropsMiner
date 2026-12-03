@@ -12,10 +12,6 @@ fn env_trimmed(key: &str) -> String {
     env::var(key).unwrap_or_default().trim().to_string()
 }
 
-pub fn is_isolated() -> bool {
-    !env_trimmed(CONFIG_DIR_ENV_VAR).is_empty()
-}
-
 fn home_dir() -> Option<PathBuf> {
     env::var_os("USERPROFILE")
         .map(PathBuf::from)

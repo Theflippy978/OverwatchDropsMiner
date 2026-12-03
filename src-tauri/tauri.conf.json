@@ -1,6 +1,6 @@
 {
   "productName": "OverwatchDropsMiner",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "identifier": "com.overwatchdropsminer.app",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -29,9 +29,6 @@
   },
   "bundle": {
     "active": false,
-    "externalBin": [
-      "binaries/python_sidecar"
-    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

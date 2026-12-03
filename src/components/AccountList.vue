@@ -489,11 +489,10 @@ function handleBottomRemove() {
                 </Button>
               </div>
               <div class="flex justify-end gap-2">
-                <Button variant="outline" size="sm" @click="showAddDialog = false">
+                <Button variant="outline" @click="showAddDialog = false">
                   取消
                 </Button>
                 <Button
-                  size="sm"
                   :disabled="adding || !newCookie.trim()"
                   @click="handleAddAccount"
                 >
@@ -532,10 +531,10 @@ function handleBottomRemove() {
                 />
               </div>
               <div class="flex justify-end gap-2">
-                <Button variant="outline" size="sm" @click="showRenameDialog = false">
+                <Button variant="outline" @click="showRenameDialog = false">
                   取消
                 </Button>
-                <Button size="sm" :disabled="renaming || !renameValue.trim()" @click="handleRenameAccount">
+                <Button :disabled="renaming || !renameValue.trim()" @click="handleRenameAccount">
                   {{ renaming ? "保存中..." : "保存" }}
                 </Button>
               </div>
@@ -769,10 +768,10 @@ function handleBottomRemove() {
         捕获失败: {{ captureError }}
       </p>
       <div class="flex justify-end gap-2">
-        <Button variant="outline" size="sm" @click="cancelCaptureCookie">
+        <Button variant="outline" @click="cancelCaptureCookie">
           {{ capturing ? "关闭（后台继续）" : "取消" }}
         </Button>
-        <Button size="sm" :disabled="capturing" @click="confirmCaptureCookie">
+        <Button :disabled="capturing" @click="confirmCaptureCookie">
           {{ capturing ? "捕获中..." : captureError ? "重试" : "确认捕获" }}
         </Button>
       </div>

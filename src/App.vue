@@ -138,6 +138,7 @@ function saveTheme(theme: string) {
 const showUpdateDialog = ref(false);
 const updateLatestVersion = ref("");
 const updateReleaseUrl = ref("");
+const updateDomesticUrl = ref("");
 /** 手动检查更新的进行中标志。兼任单飞行锁：后端一次检查最长 10s，
     连点会重复打 GitHub API（未认证 60 次/小时，很容易撞限流）。 */
 const checkingUpdate = ref(false);
@@ -483,10 +484,12 @@ async function checkUpdate(force = false) {
       detail?: string;
       latest_version: string;
       release_url: string;
+      download_url_domestic: string;
     }>("check_update", { force });
     if (result.status === "update_available") {
       updateLatestVersion.value = result.latest_version;
       updateReleaseUrl.value = result.release_url;
+      updateDomesticUrl.value = result.download_url_domestic;
       showUpdateDialog.value = true;
       // 弹窗才是主反馈，胶囊不再重复提示「发现新版本」
       if (force) {
@@ -1007,6 +1010,7 @@ watchThrottled(
       v-model:open="showUpdateDialog"
       :latest-version="updateLatestVersion"
       :release-url="updateReleaseUrl"
+      :download-url-domestic="updateDomesticUrl"
     />
 
     <!-- 运行中阻止关闭的模态提示 -->

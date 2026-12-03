@@ -19,7 +19,7 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-// Python 的 int() 解析不了就抛 ValueError；签名链字段静默回退 0 会生成无效签名或错误心跳节奏。
+// 等价整数解析失败本应抛 ValueError；签名链字段静默回退 0 会生成无效签名或错误心跳节奏。
 fn py_int(value: &Value) -> Result<i64, AppErr> {
     match value {
         Value::Number(n) => n

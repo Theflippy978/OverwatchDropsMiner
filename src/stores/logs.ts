@@ -94,8 +94,12 @@ export const useLogsStore = defineStore("logs", () => {
     if (initialized) return;
     initialized = true;
     try {
-      unlisten = await listen<LogEntry>("log-entry", (event) => {
-        addLog(event.payload);
+      // 后端改为每 80ms 攒批投递（log-batch，payload 是日志数组），
+      // 不再逐条发 log-entry —— 逐条同步过 IPC 在高并发挂宝时喂饱 WebView 主线程。
+      unlisten = await listen<{ entries: LogEntry[] }>("log-batch", (event) => {
+        for (const entry of event.payload.entries) {
+          addLog(entry);
+        }
       });
     } catch (e) {
       initialized = false;

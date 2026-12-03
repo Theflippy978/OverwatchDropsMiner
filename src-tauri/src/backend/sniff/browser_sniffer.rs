@@ -450,7 +450,7 @@ fn spawn_browser(
     // Chromium 单实例语义：不带独立 --user-data-dir 时，已有用户浏览器会话会接管
     // 启动参数并让本进程秒退，子进程探活随即误判「浏览器窗口已关闭」。
     // profile 放扩展目录下的子目录，随 Cleanup 的 remove_dir_all 一并回收；
-    // ponytail: profile 内嵌扩展目录省一个生命周期字段，若扩展开始枚举自身目录树需改为兄弟目录。
+    // profile 内嵌扩展目录省一个生命周期字段，若扩展开始枚举自身目录树需改为兄弟目录。
     // 临时 profile 每次都是全新的：不显式跳过首次运行向导，Edge 每次都会弹
     // 「打造属于自己的 Microsoft Edge」主题页挡住直播间，嗅探等不到任务接口而超时。
     // --no-default-browser-check 同理，避免弹「设为默认浏览器」抢焦点。

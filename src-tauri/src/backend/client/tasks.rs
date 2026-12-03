@@ -165,7 +165,7 @@ pub fn parse_task_progress_payload(payload: &Value) -> Result<Vec<TaskProgress>,
             );
         }
         if number_to_f64(&limit_value) <= 0.0 && !check_points.is_empty() {
-            // 只在严格更大时替换：并列（含 NaN 参与比较）保留首个，Python 的 max 并列取首个。
+            // 只在严格更大时替换：并列（含 NaN 参与比较）保留首个，与等价 max 语义一致。
             let best =
                 check_points
                     .iter()

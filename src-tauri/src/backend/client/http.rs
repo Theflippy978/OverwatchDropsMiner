@@ -60,7 +60,7 @@ pub fn to_header_map(headers: &[(String, String)]) -> Result<HeaderMap, AppErr> 
     Ok(map)
 }
 
-/// 按 Python 的 str() 语义把参数/表单值转成字符串，保序（响应字段顺序参与签名）。
+/// 按等价字符串化语义把参数/表单值转成字符串，保序（响应字段顺序参与签名）。
 pub fn query_pairs(params: &Value) -> Vec<(String, String)> {
     params
         .as_object()

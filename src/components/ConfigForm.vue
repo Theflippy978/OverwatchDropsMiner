@@ -858,10 +858,10 @@ function cancelBrowserPicker() {
           </label>
         </fieldset>
         <div class="flex justify-end gap-2">
-          <Button variant="outline" size="sm" @click="showGroupDialog = false">
+          <Button variant="outline" @click="showGroupDialog = false">
             取消
           </Button>
-          <Button size="sm" @click="confirmGroupSelection">
+          <Button @click="confirmGroupSelection">
             填入选中分组
           </Button>
         </div>
@@ -899,7 +899,7 @@ function cancelBrowserPicker() {
           </button>
         </div>
         <div class="flex justify-end gap-2">
-          <Button variant="outline" size="sm" @click="cancelBrowserPicker">
+          <Button variant="outline" @click="cancelBrowserPicker">
             取消
           </Button>
         </div>
@@ -913,10 +913,10 @@ function cancelBrowserPicker() {
           <DialogDescription>{{ confirmMessage }}</DialogDescription>
         </DialogHeader>
         <div class="flex justify-end gap-2">
-          <Button variant="outline" size="sm" @click="handleCancelConfirm">
+          <Button variant="outline" @click="handleCancelConfirm">
             取消
           </Button>
-          <Button size="sm" @click="handleConfirm">
+          <Button @click="handleConfirm">
             确认
           </Button>
         </div>

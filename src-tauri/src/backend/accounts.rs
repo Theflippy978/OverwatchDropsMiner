@@ -305,11 +305,6 @@ impl AccountStore {
         result
     }
 
-    pub fn save(&self) -> Result<(), String> {
-        let accounts = self.lock()?;
-        self.save_locked(&accounts)
-    }
-
     pub fn list_accounts(&self) -> Vec<Account> {
         self.lock()
             .map(|accounts| accounts.clone())

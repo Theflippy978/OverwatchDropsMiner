@@ -155,7 +155,7 @@ fn json_to_f64(value: &Value) -> Option<f64> {
     }
 }
 
-/// Python 的 str(dict)/repr：字符串优先用单引号，含单引号而不含双引号时改用双引号，
+/// 等价的字符串化/表示语义：字符串优先用单引号，含单引号而不含双引号时改用双引号，
 /// 控制字符用 \xHH / \n / \r / \t 转义，非 ASCII 可打印字符原样保留。
 pub fn py_repr(value: &Value) -> String {
     match value {
@@ -211,7 +211,7 @@ fn py_repr_string(text: &str) -> String {
     result
 }
 
-// 版本比较与企业微信 agentid 也要按 Python 的 isdigit() 识别全角数字。
+// 版本比较与企业微信 agentid 也要按等价语义识别全角数字。
 pub(crate) fn fold_fullwidth_digits(text: &str) -> String {
     text.chars()
         .map(|ch| {

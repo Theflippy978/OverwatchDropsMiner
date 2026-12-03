@@ -159,6 +159,7 @@ pub struct UpdateCheckResult {
     pub detail: String,
     pub latest_version: String,
     pub release_url: String,
+    pub download_url_domestic: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -840,7 +841,20 @@ const RELEASE_URL_ALLOWED_PREFIXES: &[&str] = &[
     "https://github.com/",
     "https://raw.githubusercontent.com/",
     "https://api.github.com/",
+    "https://www.mikughost.fun/",
 ];
+
+/// 两个下载入口共用，避免任一处漏掉白名单校验而放行任意域名。
+fn allowed_download_url(raw: &str) -> String {
+    if RELEASE_URL_ALLOWED_PREFIXES
+        .iter()
+        .any(|prefix| raw.starts_with(prefix))
+    {
+        raw.to_string()
+    } else {
+        String::new()
+    }
+}
 
 #[tauri::command]
 pub async fn get_build_channel(
@@ -859,14 +873,14 @@ pub async fn check_update(
     service: tauri::State<'_, Arc<AppService>>,
 ) -> Result<UpdateCheckResult, String> {
     let resp = call(service.as_ref(), "check_update", json!({ "force": force })).await?;
-    let raw = resp
+    let raw_release = resp
         .get("release_url")
         .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_string();
-    let safe = RELEASE_URL_ALLOWED_PREFIXES
-        .iter()
-        .any(|prefix| raw.starts_with(prefix));
+        .unwrap_or("");
+    let raw_domestic = resp
+        .get("download_url_domestic")
+        .and_then(Value::as_str)
+        .unwrap_or("");
     // 缺失状态说明链路有问题；这时报「已是最新」比报「检查失败」危险得多。
     let status = resp
         .get("status")
@@ -891,7 +905,8 @@ pub async fn check_update(
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_string(),
-        release_url: if safe { raw } else { String::new() },
+        release_url: allowed_download_url(raw_release),
+        download_url_domestic: allowed_download_url(raw_domestic),
     })
 }
 

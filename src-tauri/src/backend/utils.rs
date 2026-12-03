@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde_json::{Map, Value};
 
-// 接口字段可能是任意 JSON 类型；下列函数按 Python 的 str / truthiness / int
+// 接口字段可能是任意 JSON 类型；下列函数按等价的 str / truthiness / int 语义
 // 语义解释它们，否则异构字段在签名拼接与文案里会得到不同的结果。
 pub fn py_truthy(value: &Value) -> bool {
     match value {
@@ -67,7 +67,7 @@ pub fn py_int_or(value: Option<&Value>, fallback: i64) -> i64 {
             .map(|f| f as i64)
             .unwrap_or(0),
         Value::Bool(b) => i64::from(*b),
-        // 字符串只认整数字面量：带小数点的串在 Python 里会让 int() 抛错，此处按 0 收口。
+        // 字符串只认整数字面量：带小数点的串按等价语义会解析失败，此处按 0 收口。
         Value::String(s) => s.trim().parse::<i64>().unwrap_or(0),
         _ => 0,
     }
@@ -124,7 +124,7 @@ pub fn py_json_dumps(value: &Value) -> String {
 pub fn is_zero_code(value: Option<&Value>) -> bool {
     match value {
         Some(Value::Number(n)) => n.as_f64() == Some(0.0),
-        // Python 里 False == 0 成立；字符串 "0" == 0 不成立，不能算成功。
+        // 等价语义里 False == 0 成立；字符串 "0" == 0 不成立，不能算成功。
         Some(Value::Bool(false)) => true,
         _ => false,
     }
@@ -713,7 +713,7 @@ fn extract_bili_live_task_groups_impl(page_html: &str, overflowed: &Cell<bool>) 
 }
 
 pub fn extract_bili_live_task_groups(page_html: &str) -> Vec<Value> {
-    // 深度触底等价于 Python 的 RecursionError：整次提取作废，不能保留前面分支的部分结果。
+    // 深度触底等价于递归耗尽错误：整次提取作废，不能保留前面分支的部分结果。
     let overflowed = Cell::new(false);
     let groups = extract_bili_live_task_groups_impl(page_html, &overflowed);
     if overflowed.get() {

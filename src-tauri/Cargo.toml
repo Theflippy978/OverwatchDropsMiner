@@ -1,6 +1,6 @@
 [package]
 name = "overwatch-drops-miner"
-version = "1.4.1"
+version = "1.4.2"
 description = "守望先锋直播掉宝助手"
 authors = ["Theflippy978"]
 edition = "2021"

@@ -664,7 +664,9 @@ button:not([role="menuitem"]):not(:disabled),
     transparent;
   /* 新日志到达时是「程序化滚到底」（LogViewer 直接赋值 scrollTop），
      平滑滚动让它跟手而不是整块瞬跳。只影响程序化滚动 —— 用户滚轮与
-     触控板不走 scroll-behavior 这条路径，手感不受影响。 */
+     触控板不走 scroll-behavior 这条路径，手感不受影响。
+     注意：虚拟滚动的自动跟随会临时覆盖为 auto 再恢复，避免平滑滚动与
+     spacer 高度变化叠加震荡（见 LogViewer 的自动滚动 watch）。 */
   scroll-behavior: smooth;
 }
 

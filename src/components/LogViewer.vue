@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, nextTick, computed } from "vue";
+import { ref, watch, nextTick, computed, onMounted, onUnmounted } from "vue";
 import { useLogsStore } from "@/stores/logs";
 import type { StoredLog } from "@/stores/logs";
 import { useAccountsStore } from "@/stores/accounts";
@@ -203,7 +203,16 @@ watch(
       return;
     }
     await nextTick();
-    el.scrollTop = el.scrollHeight;
+    // 虚拟滚动下 scrollHeight 随 startIndex 变化（滚到底 → spacerBottom 缩小 →
+    // scrollHeight 变小 → scrollTop 被钳制 → 再触发滚动），形成震荡停在半路；
+    // CSS 的 scroll-behavior: smooth 会让平滑动画的中途状态被钳制打断，加剧震荡。
+    // 程序化跟随期间临时关掉平滑，一次性对齐 DOM scrollTop 与虚拟窗口的
+    // scrollTop ref，随后恢复（用户滚轮的平滑手感不受影响）。
+    const target = totalRows.value * LOG_ROW_HEIGHT;
+    el.style.scrollBehavior = "auto";
+    el.scrollTop = target;
+    scrollTop.value = target;
+    el.style.scrollBehavior = "";
   },
 );
 
@@ -341,6 +350,58 @@ const visibleRows = computed<LogRow[]>(() => {
   return logRows.value.filter((r) => r.log.message.toLowerCase().includes(q));
 });
 
+/**
+ * 虚拟滚动：日志上限 5000 行，全量渲染造出 6 万个 DOM 节点，
+ * 每 120ms 一批日志到达时 Vue diff 5000 行抢占主线程 —— 实测
+ * 5000 行封顶后 p99 帧间隔从 7ms 劣化到 90ms、10 秒 41 个 >50ms 长帧，
+ * 表现为「挂宝中途所有动画都卡」。只渲染可视区 ± overscan 的行，
+ * 用上下 spacer 撑出滚动高度，DOM 从 5000 行降到几十行。
+ *
+ * 行高 26px = --log-row-h(24px) + 行自身的 mb-0.5(2px)，与模板每行实际占位一致；
+ * 间距必须挂在行上而不是容器的 space-y-0.5 —— 后者连上下 spacer 都会加间距，
+ * 总高随虚拟窗口的渲染行数变化，滚到底时 scrollTop 被反复钳制、永远到不了底。
+ * 改行高令牌时必须同步这里，否则 spacer 与实际行错位（滚到底会露白）。
+ */
+const LOG_ROW_HEIGHT = 26;
+const OVERSCAN_ROWS = 12;
+const scrollTop = ref(0);
+const viewportHeight = ref(0);
+
+const totalRows = computed(() => visibleRows.value.length);
+const startIndex = computed(() =>
+  Math.max(0, Math.floor(scrollTop.value / LOG_ROW_HEIGHT) - OVERSCAN_ROWS)
+);
+const endIndex = computed(() =>
+  Math.min(
+    totalRows.value,
+    Math.ceil((scrollTop.value + viewportHeight.value) / LOG_ROW_HEIGHT) + OVERSCAN_ROWS
+  )
+);
+/** 实际渲染的行（可视区 + 上下缓冲）。 */
+const renderedRows = computed(() => visibleRows.value.slice(startIndex.value, endIndex.value));
+/** 上下 spacer 的高度，撑出与全量渲染一致的滚动条。 */
+const spacerTop = computed(() => startIndex.value * LOG_ROW_HEIGHT);
+const spacerBottom = computed(() => (totalRows.value - endIndex.value) * LOG_ROW_HEIGHT);
+
+/** 滚动时只更新一个数字；computed 惰性重算，比原先 diff 5000 行轻得多。
+ *  viewportHeight 用 ResizeObserver 跟随面板尺寸（窗口可缩放）。 */
+function onLogScroll() {
+  const el = scrollRef.value;
+  if (!el) return;
+  scrollTop.value = el.scrollTop;
+  viewportHeight.value = el.clientHeight;
+}
+onMounted(() => {
+  const el = scrollRef.value;
+  if (!el) return;
+  viewportHeight.value = el.clientHeight;
+  const ro = new ResizeObserver(() => {
+    viewportHeight.value = el.clientHeight;
+  });
+  ro.observe(el);
+  onUnmounted(() => ro.disconnect());
+});
+
 function handleClear() {
   const filterId = logsStore.filterAccountId;
   if (filterId) {
@@ -442,6 +503,7 @@ function handleClear() {
       <div
         id="log-panel"
         ref="scrollRef"
+        @scroll="onLogScroll"
         role="log"
         aria-label="运行日志"
         class="log-panel min-h-0 flex-1 overflow-y-auto rounded-md border border-input bg-surface-sunken"
@@ -465,7 +527,8 @@ function handleClear() {
         >
           无匹配日志
         </div>
-        <div v-else class="space-y-0.5 p-1.5 font-mono text-xs">
+        <div v-else class="p-1.5 font-mono text-xs">
+          <div :style="{ height: spacerTop + 'px' }" aria-hidden="true"></div>
           <!-- 遍历 visibleRows（账号筛选 + 文本搜索，再套时间/分段缓存）：
                时间格式化与结构化分段都在 computed 里按 seq 缓存，
                模板只负责渲染，不再逐行重跑正则与 ICU。 -->
@@ -473,9 +536,9 @@ function handleClear() {
                与账号行/菜单项那些有过渡的可点元素不一致（一行行扫过去时
                瞬变更像闪烁）。 -->
           <div
-            v-for="row in visibleRows"
+            v-for="row in renderedRows"
             :key="row.log.seq"
-            class="flex min-h-[var(--log-row-h)] items-center gap-2 rounded px-1
+            class="mb-0.5 flex min-h-[var(--log-row-h)] items-center gap-2 rounded px-1
                    leading-[var(--log-row-h)] transition-colors hover:bg-accent/40"
           >
             <span class="shrink-0 tabular-nums text-muted-foreground">
@@ -503,6 +566,7 @@ function handleClear() {
               </template>
             </span>
           </div>
+          <div :style="{ height: spacerBottom + 'px' }" aria-hidden="true"></div>
         </div>
       </div>
     </CardContent>

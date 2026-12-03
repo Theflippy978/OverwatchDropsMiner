@@ -3,7 +3,7 @@
 </p>
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL%20v3-blue.svg" alt="License: GPL v3"></a>
-  <a href="https://github.com/Theflippy978/OverwatchDropsMiner/releases"><img src="https://img.shields.io/badge/version-1.4.1-2ea44f.svg" alt="Version 1.4.1"></a>
+  <a href="https://github.com/Theflippy978/OverwatchDropsMiner/releases"><img src="https://img.shields.io/badge/version-1.4.2-2ea44f.svg" alt="Version 1.4.2"></a>
   <a href="https://tauri.app"><img src="https://img.shields.io/badge/Tauri-2-24C8DB.svg" alt="Tauri 2"></a>
   <a href="https://vuejs.org"><img src="https://img.shields.io/badge/Vue-3-42b883.svg" alt="Vue 3"></a>
   <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/Rust-backend-dea584.svg" alt="Rust backend"></a>
@@ -50,9 +50,12 @@
 ### 方式一：下载发布版（推荐）
 
 前往 [Releases](https://github.com/Theflippy978/OverwatchDropsMiner/releases) 下载
-`OverwatchDropsMiner-win-v1.4.1.zip`（约 8.2 MB），**解压即用、免安装**。
+`OverwatchDropsMiner-win-v1.4.2.zip`（约 8.2 MB），**解压即用、免安装**。
 
 压缩包内是单个 `overwatch-drops-miner.exe`（23.5 MB），双击即可启动，无需额外配套文件。
+
+> [!TIP]
+> 国内用户也可从 [葱色幽灵的战绩站](https://www.mikughost.fun/) 下载（站点持续更新中）。
 
 <details>
 <summary><b>校验下载完整性</b></summary>
@@ -60,7 +63,7 @@
 每个 Release 的正文里都附有该版本的 SHA256，对照即可：
 
 ```powershell
-Get-FileHash .\OverwatchDropsMiner-win-v1.4.1.zip -Algorithm SHA256
+Get-FileHash .\OverwatchDropsMiner-win-v1.4.2.zip -Algorithm SHA256
 ```
 
 </details>
@@ -295,8 +298,8 @@ Cookie 可能已过期。重新用「扫码登录」或「浏览器自动捕获�
 
 | 项 | 值 |
 | :--- | :--- |
-| 当前版本 | **v1.4.1** |
-| 发布包 | `OverwatchDropsMiner-win-v1.4.1.zip`（8.2 MB） |
+| 当前版本 | **v1.4.2** |
+| 发布包 | `OverwatchDropsMiner-win-v1.4.2.zip`（8.2 MB） |
 | 包内文件 | `overwatch-drops-miner.exe`（23.5 MB，单 exe） |
 | 平台 | Windows 10 / 11（x64） |
 | 校验值 | 见 [Release 页](https://github.com/Theflippy978/OverwatchDropsMiner/releases) 正文的 SHA256 |
@@ -329,6 +332,7 @@ Cookie 可能已过期。重新用「扫码登录」或「浏览器自动捕获�
 ## 致谢
 
 - [mi0e/BiliBiliDropsMiner](https://github.com/mi0e/BiliBiliDropsMiner) —— 提供了完整的 B 站掉宝自动化基础架构
+- [葱色幽灵的战绩站](https://www.mikughost.fun/) —— 提供国内下载通道（站点持续更新中）
 - [Tauri](https://tauri.app) · [Vue](https://vuejs.org) · [shadcn-vue](https://www.shadcn-vue.com) · [Apprise](https://github.com/caronc/apprise)
 
 <p align="center">

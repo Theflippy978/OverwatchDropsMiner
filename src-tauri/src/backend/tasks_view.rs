@@ -181,7 +181,7 @@ pub(crate) fn format_task_number(value: f64) -> String {
     if !value.is_finite() {
         return "0".to_string();
     }
-    // 整数一律输出完整整数串；设 2^53 阈值会把 Python 能精确表达的大整数退化成科学计数法。
+    // 整数一律输出完整整数串；设 2^53 阈值会把本可精确表达的大整数退化成科学计数法。
     if value.fract() == 0.0 {
         return format!("{}", value as i64);
     }

@@ -36,7 +36,7 @@ pub const FAILURE_MESSAGES: &[(&str, &str)] = &[
     ("no_tag", "远端没给版本号"),
     ("bad_json", "远端返回异常"),
     ("bad_shape", "远端数据不符"),
-    ("sidecar_timeout", "检查更新超时"),
+    ("update_timeout", "检查更新超时"),
     ("skip_channel", "当前渠道不检查"),
     ("skip_version", "版本号不可比较"),
 ];
@@ -414,7 +414,7 @@ pub async fn check_update(
             write_update_state(&state_path, now_unix());
             return Ok(UpdateCheckOutcome {
                 status: STATUS_FAILED.to_string(),
-                message: message("sidecar_timeout").to_string(),
+                message: message("update_timeout").to_string(),
                 detail: format!(
                     "请求已发出但超过 {:.0} 秒未返回",
                     UPDATE_WAIT_TIMEOUT_SECONDS

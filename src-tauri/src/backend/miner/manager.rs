@@ -14,7 +14,6 @@ use crate::backend::utils::format_room_ids;
 use crate::backend::watch_time::WatchTimeTracker;
 
 type ConfigBuilder = Box<dyn Fn(&str) -> MinerConfig + Send + Sync>;
-type StateListener = Arc<dyn Fn(&str, bool) + Send + Sync>;
 
 struct AccountSession {
     controller: Arc<WorkerController>,
@@ -23,7 +22,6 @@ struct AccountSession {
 
 struct ManagerState {
     sessions: HashMap<String, AccountSession>,
-    listeners: Vec<StateListener>,
 }
 
 fn lock(state: &Mutex<ManagerState>) -> MutexGuard<'_, ManagerState> {
@@ -42,29 +40,8 @@ impl AccountMinerManager {
             config_builder,
             state: Mutex::new(ManagerState {
                 sessions: HashMap::new(),
-                listeners: Vec::new(),
             }),
             log,
-        }
-    }
-
-    pub fn add_state_listener(&self, listener: StateListener) {
-        lock(&self.state).listeners.push(listener);
-    }
-
-    fn notify(&self, account_id: &str, running: bool) {
-        let listeners = lock(&self.state).listeners.clone();
-        for listener in listeners {
-            if let Err(payload) = catch_unwind(AssertUnwindSafe(|| listener(account_id, running))) {
-                emit_miner_log(
-                    self.log.as_ref(),
-                    MinerLogLevel::Error,
-                    &format!(
-                        "账号状态监听器异常，{}",
-                        sanitize_exception_text(panic_payload_text(&*payload))
-                    ),
-                );
-            }
         }
     }
 
@@ -73,14 +50,6 @@ impl AccountMinerManager {
             .sessions
             .get(account_id)
             .is_some_and(|session| session.controller.is_running())
-    }
-
-    pub fn running_count(&self) -> usize {
-        lock(&self.state)
-            .sessions
-            .values()
-            .filter(|session| session.controller.is_running())
-            .count()
     }
 
     pub fn tracker(&self, account_id: &str) -> Option<Arc<WatchTimeTracker>> {
@@ -169,7 +138,6 @@ impl AccountMinerManager {
                 );
             })
             .await;
-            self.notify(account_id, true);
         }
         started
     }
@@ -184,14 +152,7 @@ impl AccountMinerManager {
         let Some(controller) = controller else {
             return StopRequestResult::NotRunning;
         };
-        let result = controller.request_stop();
-        if matches!(
-            result,
-            StopRequestResult::StoppingStarted | StopRequestResult::NotRunning
-        ) {
-            self.notify(account_id, false);
-        }
-        result
+        controller.request_stop()
     }
 
     pub fn poll_shutdown(&self, account_id: &str) -> PollResult {
@@ -209,7 +170,6 @@ impl AccountMinerManager {
         let result = controller.poll_shutdown();
         if result == PollResult::Stopped {
             tracker.pause();
-            self.notify(account_id, false);
         }
         result
     }

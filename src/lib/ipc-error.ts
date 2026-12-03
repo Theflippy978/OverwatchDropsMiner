@@ -22,7 +22,7 @@
  *  宁可露出内部措辞，也不要编一个可能误导的泛化说法。 */
 const FRIENDLY_RULES: Array<{ pattern: RegExp; message: string }> = [
   {
-    // 兼容旧 sidecar 文案（升级前残留的错误串）与新的后端文案
+    // 兼容升级前残留的旧错误串与新的后端文案
     pattern: /(?:后端|sidecar) (?:命令 .+ )?超时/,
     message: "后台服务响应超时，请稍后重试",
   },

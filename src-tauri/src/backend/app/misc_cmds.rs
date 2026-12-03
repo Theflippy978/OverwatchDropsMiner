@@ -18,6 +18,10 @@ const UPDATE_CHANNEL: &str = "release";
 const LATEST_RELEASE_API: &str =
     "https://api.github.com/repos/Theflippy978/OverwatchDropsMiner/releases/latest";
 const RELEASES_URL: &str = "https://github.com/Theflippy978/OverwatchDropsMiner/releases/latest";
+// 国内下载站固定下载页 URL，留空时前端「国内下载」按钮禁用。
+// 填入值时必须同步把该域名前缀加进 commands.rs 的 RELEASE_URL_ALLOWED_PREFIXES，
+// 否则该 URL 会在命令层被白名单清空 —— 按钮会永远显示禁用态。
+const DOMESTIC_DOWNLOAD_URL: &str = "https://www.mikughost.fun/";
 
 impl AppService {
     pub async fn send_notification(&self, params: &Value) -> Value {
@@ -80,6 +84,7 @@ impl AppService {
         if let Some(result) = outcome.result {
             payload["latest_version"] = json!(result.latest_version);
             payload["release_url"] = json!(result.release_url);
+            payload["download_url_domestic"] = json!(DOMESTIC_DOWNLOAD_URL);
         }
         payload
     }

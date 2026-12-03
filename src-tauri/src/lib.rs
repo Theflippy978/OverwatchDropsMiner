@@ -35,6 +35,17 @@ pub fn run() {
                     },
                 ));
             }
+            // 日志批量投递：每 80ms 把攒下的日志作为一条 log-batch 事件发出，
+            // 避免多条日志逐条同步过 IPC 争抢 WebView 主线程（实测见 logging.rs）。
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    tokio::time::sleep(std::time::Duration::from_millis(
+                        logging::LOG_BATCH_FLUSH_MS,
+                    ))
+                    .await;
+                    logging::flush_log_batch();
+                }
+            });
             app.manage(Arc::clone(&service));
             // setup 运行在 Tauri 的异步运行时内，再套一层 spawn 可避免
             // 运行时实现变化时轮询任务无处托管。

@@ -48,7 +48,7 @@ fn key_from_url(url: &str) -> String {
 
 pub fn parse_wbi_keys_from_nav(payload: &Value) -> Result<(String, String), AppErr> {
     const MISSING_WBI_IMG: &str = "nav 返回缺少 wbi_img";
-    // 真值但非对象时 Python 会对其调 .get 抛 AttributeError，与缺字段的 ValueError 不是同一异常族。
+    // 真值但非对象时对其调 .get 会抛 AttributeError，与缺字段的 ValueError 不是同一异常族。
     let data = match payload.get("data") {
         Some(value) if py_truthy(value) && !value.is_object() => {
             return Err(AppErr::new("AttributeError", MISSING_WBI_IMG));

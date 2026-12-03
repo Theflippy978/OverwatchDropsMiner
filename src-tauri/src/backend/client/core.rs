@@ -52,7 +52,7 @@ fn now_millis() -> i64 {
         .as_millis() as i64
 }
 
-// 接口消息缺失时按 Python 的 str(None) 输出，显式空串仍保持空串。
+// 接口消息缺失时按等价字符串化语义输出 None 字面串，显式空串仍保持空串。
 fn message_text(payload: &Value) -> String {
     str_or_missing(payload.get("message"), "None")
 }

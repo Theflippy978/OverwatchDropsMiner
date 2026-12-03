@@ -20,7 +20,7 @@ pub fn normalize_task_id(task_id: &str) -> Result<String, AppErr> {
     Ok(normalized.to_string())
 }
 
-// 错误文案直接嵌接口消息，键缺失时按 Python 的 None 字符串化输出。
+// 错误文案直接嵌接口消息，键缺失时按等价语义输出 None 字符串。
 fn message_text(payload: &Value) -> String {
     payload
         .get("message")
