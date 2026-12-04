@@ -570,6 +570,7 @@ watch(
         </Tooltip>
         <Tooltip :label="actionBlockReason" :wrap="claiming || !hasTasks || !accountId">
           <Button
+            data-guide="claim"
             size="xs"
             class="px-3"
             :disabled="claiming || !hasTasks || !accountId"

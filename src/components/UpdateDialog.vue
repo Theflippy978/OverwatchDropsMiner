@@ -104,7 +104,7 @@ async function openDownload(url: string | null) {
           :label="domesticUrl ? '' : '国内下载链接未配置或非 HTTPS，无法打开'"
           :wrap="!domesticUrl || downloading"
         >
-          <Button :disabled="downloading || !domesticUrl" @click="openDownload(domesticUrl)">
+          <Button data-guide="update-download" :disabled="downloading || !domesticUrl" @click="openDownload(domesticUrl)">
             国内下载
           </Button>
         </Tooltip>

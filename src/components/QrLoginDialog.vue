@@ -34,6 +34,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   "update:open": [value: boolean];
   success: [cookie: string];
+  /** 用户主动关闭（取消 / ESC / 点遮罩）。与 success 区分开：
+   *  success 也会 emit update:open(false)，但那是「扫码成功」不是「跳过引导」。 */
+  cancel: [];
 }>();
 
 const qrImage = ref("");
@@ -226,6 +229,7 @@ function handleOpenChange(next: boolean) {
 
 function handleCancel() {
   stopSession();
+  emit("cancel");
   emit("update:open", false);
 }
 </script>
@@ -264,7 +268,7 @@ function handleCancel() {
           <!-- 二维码容器保持 bg-white：部分扫码 App 对低对比度识别率下降，
                后端生成的黑白 PNG（fill_color="black", back_color="white"）
                与容器色无关。这里刻意脱离主题令牌，不要被「统一主题」误改。 -->
-          <div v-else key="qr" class="h-48 w-48 rounded-lg border border-border bg-white p-2">
+          <div v-else key="qr" data-guide="qr-image" class="h-48 w-48 rounded-lg border border-border bg-white p-2">
             <img
               v-if="qrImage"
               :src="qrImage"
@@ -294,6 +298,9 @@ function handleCancel() {
         <p v-if="countdown > 0 && !error" class="text-sm text-muted-foreground" aria-hidden="true">
           {{ Math.floor(countdown / 60) }}:{{ (countdown % 60).toString().padStart(2, "0") }} 后过期
         </p>
+        <!-- 引导期间不往弹窗里塞任何东西：弹窗是既有界面，引导提示改用
+             浮层气泡挂在弹窗右侧（App.vue 的 .guide-qr-hint），
+             弹窗关掉浮层跟着消失，不改变弹窗自身的布局与样式。 -->
       </div>
 
       <DialogFooter>

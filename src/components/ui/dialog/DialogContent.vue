@@ -11,6 +11,7 @@ import {
   useForwardPropsEmits,
 } from "reka-ui"
 import { cn } from "@/lib/utils"
+import { isGuideActive } from "@/lib/guide"
 
 const props = defineProps<
   DialogContentProps & {
@@ -27,6 +28,15 @@ const emits = defineEmits<DialogContentEmits>()
 const delegatedProps = reactiveOmit(props, ["class", "showClose"])
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
+
+/** 浮层引导激活期间，点击弹窗外围不关闭弹窗。
+ *  引导气泡 z-index 极高、浮在弹窗之上；用户想点气泡的「下一步」时，
+ *  指针往往落在弹窗外围，reka 的 interactOutside 会关掉弹窗——扫码弹窗
+ *  一旦被关，QrLoginDialog 会真的取消扫码会话，用户必须重新扫码。
+ *  引导只持续几十秒，期间弹窗靠 X / 取消 / ESC 关闭，不影响正常使用。 */
+function onInteractOutside(event: Event) {
+  if (isGuideActive()) event.preventDefault()
+}
 </script>
 
 <template>
@@ -36,10 +46,11 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
          这里补的是时长与缓动来源 —— 原先两者都走 tw-animate-css 的默认值
          （150ms + CSS 关键字 ease），现在统一引用项目 token。 -->
     <DialogOverlay
-      class="fixed inset-0 z-50 bg-overlay duration-[var(--duration-fast)] ease-[var(--ease-inout)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+      class="driver-allowed-element fixed inset-0 z-50 bg-overlay duration-[var(--duration-fast)] ease-[var(--ease-inout)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
     />
     <DialogContent
       v-bind="forwarded"
+      @interact-outside="onInteractOutside"
       :class="
         cn(
           // 进场只做「从中心淡入 + 轻微放大」，不做位移。
@@ -59,6 +70,10 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
           // 进出场要分别给，同一个元素上缓动是单向的。
           // bg-popover：弹层与 popover 家族同族，暗色自动比页面亮一档，
           // 浮起层次不靠运气。
+          // driver 浮层引导期间，弹窗内容必须可点（modal 模式下非白名单
+          // 区域 pointer-events:none）。抬到 driver 遮罩之上靠它的
+          // --driver-allowed-z-index（默认 10001）。
+          'driver-allowed-element',
           'fixed left-1/2 top-1/2 z-50 grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 border bg-popover p-6 shadow-lg duration-[var(--duration-normal)] ease-[var(--ease-enter)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:ease-[var(--ease-exit)] data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-lg',
           props.class,
         )"

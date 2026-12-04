@@ -19,6 +19,7 @@ import {
   Sun,
   Moon,
   RefreshCw,
+  CircleHelp,
   Check,
   AlertTriangle,
 } from "lucide-vue-next";
@@ -55,6 +56,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: "toggle-theme"): void;
   (e: "check-update"): void;
+  (e: "show-guide"): void;
 }>();
 
 const isMaximized = ref(false);
@@ -392,6 +394,19 @@ const capsuleAnim = {
             :class="checkingUpdate ? 'animate-spin' : ''"
             aria-hidden="true"
           />
+        </button>
+      </Tooltip>
+      <Tooltip label="使用指引">
+        <button
+          type="button"
+          data-guide="help"
+          class="flex h-9 w-9 items-center justify-center text-muted-foreground
+                 transition-colors hover:bg-accent hover:text-foreground
+                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          aria-label="使用指引"
+          @click="emit('show-guide')"
+        >
+          <CircleHelp class="h-4 w-4" aria-hidden="true" />
         </button>
       </Tooltip>
       <!-- data-theme-toggle 供 App.vue 的 View Transition 读位置算「揭示」圆心：

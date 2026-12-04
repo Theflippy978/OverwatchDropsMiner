@@ -23,9 +23,19 @@ import InputContextMenu from "@/components/InputContextMenu.vue";
 import QrLoginDialog from "@/components/QrLoginDialog.vue";
 import UpdateDialog from "@/components/UpdateDialog.vue";
 import ConfirmDialog from "@/components/ConfirmDialog.vue";
+import GuideAsk from "@/components/GuideAsk.vue";
 import { showCapsuleNotice, capsuleText, capsuleError, capsuleDetail } from "@/lib/capsule";
 import { formatIpcError } from "@/lib/ipc-error";
 import { installRegionNav } from "@/lib/region-nav";
+import {
+  advanceGuideOnQrSuccess,
+  hasSeenGuide,
+  isGuideActive,
+  isQrGuideStep,
+  skipGuide,
+  startGuide,
+  stopGuide,
+} from "@/lib/guide";
 import {
   TASK_QUERY_INTERVAL_DEFAULT_SECONDS,
   TASK_QUERY_INTERVAL_MAX_SECONDS,
@@ -38,6 +48,11 @@ const logsStore = useLogsStore();
 
 const darkMode = ref(false);
 const showQrLogin = ref(false);
+// 扫码弹窗有多种打开方式（菜单项直接设 true、QrLoginDialog 自己 emit），
+// 用 watch 统一决定右侧浮层提示是否显示：只有引导正停在第②步才显示。
+watch(showQrLogin, (open) => {
+  showQrGuideHint.value = open && isQrGuideStep();
+});
 const qrError = ref("");
 const themeFollowSystem = ref(true);
 /** 系统主题。**响应式**：usePreferredDark 内部走 matchMedia 的 change 事件，
@@ -136,6 +151,21 @@ function saveTheme(theme: string) {
 }
 
 const showUpdateDialog = ref(false);
+/** 引导期间发现更新时先攒着，等引导关闭再弹，避免两个弹窗打架：
+ *  driver 的遮罩 z-index 极高，UpdateDialog 会被它盖住看不见。 */
+const pendingUpdateDialog = ref(false);
+/** 基础引导结束时「是否继续看进阶引导」的询问 */
+const showGuideAdvancedAsk = ref(false);
+/** 中途跳过引导后的「是否重新开始」卡片。与进阶询问共用 GuideAsk 组件。 */
+const showGuideSkipped = ref(false);
+/** 刚被跳过的是哪套引导 —— 决定跳过提示的文案与「重新开始」走哪一套。
+ *  基础与进阶是两套独立引导，文案必须分开，不能一律说「基础引导」。 */
+const skippedGuideMode = ref<"basic" | "advanced">("basic");
+/** 点标题栏「使用指引」的「选基础还是进阶」气泡。首次启动不受它影响——
+ *  首次仍自动直接进基础，这是手动入口。 */
+const showGuidePicker = ref(false);
+/** 扫码期间的引导提示：浮层挂在扫码弹窗右侧，不往弹窗里塞任何元素。 */
+const showQrGuideHint = ref(false);
 const updateLatestVersion = ref("");
 const updateReleaseUrl = ref("");
 const updateDomesticUrl = ref("");
@@ -261,6 +291,11 @@ onMounted(async () => {
   // 属主只能是应用级；组件级安装会变成多个 listener 互相抢按键。
   uninstallRegionNav = installRegionNav();
   updateTimer = window.setTimeout(() => void checkUpdate(false), 3000);
+
+  // 首次打开的使用指引：放在 4 个 runStep 之后，确保配置卡已从 loading
+  // 占位切到真实按钮 —— 否则 driver 指向的「保存配置」等按钮还不在 DOM。
+  // 不放在 updateTimer 里等 3 秒：那会让用户在空等时不知道该做什么。
+  startFirstRunGuide();
 });
 
 /** 初始化各步骤的统一容错包装：单步失败不影响后续步骤 */
@@ -283,6 +318,7 @@ onUnmounted(() => {
   // 作用域托管，这里不再逐个摘除。
   uninstallRegionNav?.();
   uninstallRegionNav = null;
+  stopGuide(true);
   accountsStore.dispose();
   logsStore.dispose();
 });
@@ -490,7 +526,10 @@ async function checkUpdate(force = false) {
       updateLatestVersion.value = result.latest_version;
       updateReleaseUrl.value = result.release_url;
       updateDomesticUrl.value = result.download_url_domestic;
-      showUpdateDialog.value = true;
+      // 引导期间发现更新先攒着：driver 遮罩会盖住 UpdateDialog，
+      // 用户什么也看不见；等引导结束的回调里再弹。
+      if (isGuideActive()) pendingUpdateDialog.value = true;
+      else showUpdateDialog.value = true;
       // 弹窗才是主反馈，胶囊不再重复提示「发现新版本」
       if (force) {
         announce = () => showCapsuleNotice(`发现新版本 ${result.latest_version}`);
@@ -538,6 +577,74 @@ async function checkUpdate(force = false) {
 announce?.();
     checkingUpdate.value = false;
   }
+}
+
+/** 引导结束后恢复被推迟的更新弹窗 */
+function flushPendingUpdate() {
+  if (pendingUpdateDialog.value) {
+    pendingUpdateDialog.value = false;
+    showUpdateDialog.value = true;
+  }
+}
+
+/** 走基础引导，走完问是否继续进阶。首次、重开、标题栏入口三处共用一份，
+ *  避免同一个回调组合被抄三遍后各自漂移。 */
+function startBasicGuide() {
+  startGuide(
+    "basic",
+    flushPendingUpdate,
+    () => { showGuideAdvancedAsk.value = true; },
+    () => { skippedGuideMode.value = "basic"; showGuideSkipped.value = true; },
+  );
+}
+
+/** 直接进进阶引导。基础走完的询问、标题栏气泡都走这里。 */
+function startAdvancedGuide() {
+  startGuide("advanced", flushPendingUpdate, undefined, () => {
+    skippedGuideMode.value = "advanced";
+    showGuideSkipped.value = true;
+  });
+}
+
+/** 首次启动：没看过引导时自动弹基础引导；
+ *  看完后询问是否继续看进阶（进阶只能靠这个询问或标题栏入口进入）。 */
+function startFirstRunGuide() {
+  if (hasSeenGuide()) return;
+  startBasicGuide();
+}
+
+/** 「跳过」卡片上的「重新开始」：按被跳过的那套引导重开（基础→基础，进阶→进阶）。 */
+function restartSkippedGuide() {
+  showGuideSkipped.value = false;
+  if (skippedGuideMode.value === "advanced") startAdvancedGuide();
+  else startBasicGuide();
+}
+
+/** 标题栏「使用指引」入口：弹右上角气泡让人先挑基础还是进阶。
+ *  刻意不合并成一条长龙 —— 它们是两个独立引导，
+ *  基础讲「怎么开始挂宝」，进阶讲「还有哪些功能」。
+ *  入口函数刻意忽略「已看过」标记 —— 用户主动点开的必须每次都能看。 */
+function showGuide() {
+  showGuideAdvancedAsk.value = false;
+  showGuideSkipped.value = false;
+  showGuidePicker.value = true;
+}
+
+/** 从「使用指引」气泡进基础：走完仍照例问要不要继续进阶。 */
+function startPickedBasic() {
+  showGuidePicker.value = false;
+  startBasicGuide();
+}
+
+/** 从「使用指引」气泡直接进进阶：跳过基础，也不走「继续了解进阶」的询问。 */
+function startPickedAdvanced() {
+  showGuidePicker.value = false;
+  startAdvancedGuide();
+}
+
+function confirmAdvancedGuide() {
+  showGuideAdvancedAsk.value = false;
+  startAdvancedGuide();
 }
 
 async function restoreWindowGeometry() {
@@ -789,12 +896,32 @@ watch(systemDark, (isDark) => {
   applyThemeWithTransition(isDark);
 });
 
+/** 扫码弹窗开关同步。浮层提示由 showQrLogin 的 watch 统一处理。
+ *  注意不要在这里判跳过：扫码成功也会 emit update:open(false)，而
+ *  handleQrSuccess 是 async，await 期间这条先跑，会把成功误判成跳过。
+ *  取消走独立的 @cancel 事件。 */
+function handleQrOpenChange(open: boolean) {
+  showQrLogin.value = open;
+}
+
+/** 用户主动取消扫码 = 跳过引导（成功路径走 handleQrSuccess，不会到这里）。
+ *  扫码取消属于基础引导，跳过提示按基础文案。 */
+function handleQrCancel() {
+  if (skipGuide()) {
+    skippedGuideMode.value = "basic";
+    showGuideSkipped.value = true;
+  }
+}
+
 async function handleQrSuccess(cookie: string) {
   qrError.value = "";
   try {
     const account = await accountsStore.addAccount(cookie);
     if (account) {
       selectedAccountId.value = account.id;
+      // 引导若正停在「扫码登录」步骤，账号加好了就自动推进，
+      // 人类不用扫完码再去找「下一步」按钮。
+      advanceGuideOnQrSuccess();
     }
   } catch (e) {
     // 不能用 alert()：WebView2 里它是阻塞式 modal，弹出后窗口停止响应
@@ -899,6 +1026,7 @@ watchThrottled(
       :theme-transitioning="themeTransitioning"
       @toggle-theme="toggleTheme"
       @check-update="checkUpdate(true)"
+      @show-guide="showGuide"
     />
 
     <!-- 主内容：左栏可拖拽宽度 + 右栏网格。
@@ -1001,9 +1129,18 @@ watchThrottled(
     <QrLoginDialog
       :open="showQrLogin"
       :add-error="qrError"
-      @update:open="showQrLogin = $event"
+      @update:open="handleQrOpenChange"
       @success="handleQrSuccess"
+      @cancel="handleQrCancel"
     />
+
+    <!-- 扫码期间的引导提示：浮层挂在弹窗右侧，弹窗关掉它跟着消失。
+         不往弹窗里塞元素 —— 那是既有界面，引导不该改变它的布局。 -->
+    <Transition name="notice-appear">
+      <div v-if="showQrGuideHint" class="guide-qr-hint" role="status">
+        用手机 B 站客户端扫描上方二维码，在手机上确认后账号会自动添加，并继续引导。
+      </div>
+    </Transition>
 
     <!-- 更新对话框 -->
     <UpdateDialog
@@ -1023,6 +1160,40 @@ watchThrottled(
       @update:open="showCloseBlocked = $event"
       @confirm="showCloseBlocked = false"
       @cancel="showCloseBlocked = false"
+    />
+
+    <!-- 标题栏「使用指引」气泡：先挑基础还是进阶，两套引导各自独立 -->
+    <GuideAsk
+      :open="showGuidePicker"
+      title="要看哪种使用指引？"
+      desc="基础：从添加账号到领取奖励的主流程。进阶：主题、日志、导入导出等更多功能。"
+      primary-text="基础引导"
+      secondary-text="进阶引导"
+      @continue="startPickedBasic"
+      @dismiss="startPickedAdvanced"
+      @close="showGuidePicker = false"
+    />
+
+    <!-- 基础引导结束后的进阶询问：右上角小气泡，与引导同款，无遮罩 -->
+    <GuideAsk
+      :open="showGuideAdvancedAsk"
+      @continue="confirmAdvancedGuide"
+      @dismiss="showGuideAdvancedAsk = false"
+      @close="showGuideAdvancedAsk = false"
+    />
+
+    <!-- 中途跳过的收尾：基础/进阶两套文案分开，不能一律说「基础引导」。 -->
+    <GuideAsk
+      :open="showGuideSkipped"
+      :title="skippedGuideMode === 'advanced' ? '你已经跳过进阶引导' : '你已经跳过基础引导'"
+      :desc="skippedGuideMode === 'advanced'
+        ? '进阶引导已结束。想再看随时点标题栏的「使用指引」。'
+        : '基础引导已结束。想再看一遍随时点这里，也可以从标题栏的「使用指引」重新打开。'"
+      primary-text="重新开始"
+      secondary-text="不用了"
+      @continue="restartSkippedGuide"
+      @dismiss="showGuideSkipped = false"
+      @close="showGuideSkipped = false"
     />
 
     <!-- 关闭时配置保存失败：必须告知用户。

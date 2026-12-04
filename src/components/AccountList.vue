@@ -473,6 +473,7 @@ function handleBottomRemove() {
                 <Label for="new-cookie" class="text-sm font-medium">Cookie</Label>
                 <Input
                   id="new-cookie"
+                  data-guide="cookie-input"
                   v-model="newCookie"
                   type="password"
                   placeholder="粘贴 B 站 Cookie..."
@@ -523,6 +524,7 @@ function handleBottomRemove() {
                 <Label for="rename-value" class="text-sm font-medium">备注名称</Label>
                 <Input
                   id="rename-value"
+                  data-guide="rename-input"
                   v-model="renameValue"
                   placeholder="输入新的备注名称..."
                   maxlength="32"
@@ -550,6 +552,7 @@ function handleBottomRemove() {
            而全局隐藏滚动条是本项目的统一要求。 -->
       <div
         ref="listEl"
+        data-guide="account-list"
         class="scroll-hidden h-full overflow-y-auto rounded-lg border border-input bg-surface-sunken p-1"
       >
         <!-- 骨架行而不是一行「加载中...」文字：
@@ -693,6 +696,8 @@ function handleBottomRemove() {
                    outline（白底描边）整套配色突变，视觉上就是「闪一下」。
                    单按钮后 variant 只是 class 变化，过渡正常生效。 -->
               <Button
+                data-guide="start-miner"
+                data-guide-action
                 size="xs"
                 :variant="account.running ? 'destructive' : 'outline'"
                 class="w-16 px-0"
@@ -719,18 +724,19 @@ function handleBottomRemove() {
       </p>
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
-          <Button class="w-full rounded-md">添加账号</Button>
+          <Button data-guide="add-account" data-guide-action class="w-full rounded-md">添加账号</Button>
         </DropdownMenuTrigger>
         <!-- 必须 side="top"：菜单挂在按钮正下方会被窗口底部截断，
              而这个按钮就在左栏最下缘。 -->
         <DropdownMenuContent align="center" side="top" class="w-40">
-          <DropdownMenuItem @select="emit('qr-login')">扫码登录</DropdownMenuItem>
-          <DropdownMenuItem @select="showAddDialog = true">手动粘贴 Cookie</DropdownMenuItem>
-          <DropdownMenuItem @select="handleCaptureCookie">浏览器自动捕获</DropdownMenuItem>
+          <DropdownMenuItem data-guide="qr-login" data-guide-action @select="emit('qr-login')">扫码登录</DropdownMenuItem>
+          <DropdownMenuItem data-guide="cookie-menu" @select="showAddDialog = true">手动粘贴 Cookie</DropdownMenuItem>
+          <DropdownMenuItem data-guide="capture-menu" @select="handleCaptureCookie">浏览器自动捕获</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <div class="grid grid-cols-2 gap-1.5">
         <Button
+          data-guide="rename"
           variant="outline"
           class="rounded-md"
           :disabled="!selectedId"

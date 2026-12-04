@@ -1,7 +1,7 @@
 {
   "name": "overwatchdropsminer",
   "private": true,
-  "version": "1.4.2",
+  "version": "1.4.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,6 +16,7 @@
     "@tauri-apps/plugin-opener": "^2.6.0",
     "@vueuse/core": "^15.0.0",
     "@vueuse/integrations": "15.0.0",
+    "driver.js": "^1.14.0",
     "lucide-vue-next": "^1.0.0",
     "pinia": "^4.0.3",
     "reka-ui": "^2.10.5",

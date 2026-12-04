@@ -8,6 +8,7 @@ import {
   useForwardPropsEmits,
 } from "reka-ui"
 import { cn } from "@/lib/utils"
+import { isGuideActive } from "@/lib/guide"
 
 const props = withDefaults(
   defineProps<DropdownMenuContentProps & { class?: HTMLAttributes["class"] }>(),
@@ -20,6 +21,20 @@ const emits = defineEmits<DropdownMenuContentEmits>()
 const delegatedProps = reactiveOmit(props, "class")
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
+
+/** 浮层引导的气泡 z-index 极高、浮在菜单之上，点它属于「点菜单外部」——
+ *  reka 会据此关掉菜单，而引导轮询随即又把菜单点开，用户看到的是
+ *  「关了又开」的闪烁。所以引导期间：按下的落点在气泡内部时不关菜单；
+ *  点其他地方（真想关菜单）照常关，不会把菜单卡死。 */
+function onInteractOutside(event: Event) {
+  if (!isGuideActive()) return
+  const original = (event as { detail?: { originalEvent?: Event } }).detail
+    ?.originalEvent
+  const target = original?.target
+  if (target instanceof Element && target.closest(".driver-popover")) {
+    event.preventDefault()
+  }
+}
 </script>
 
 <template>
@@ -31,6 +46,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
          关键字 ease。现在时长与缓动都显式引用项目 token。 -->
     <DropdownMenuContent
       v-bind="forwarded"
+      @interact-outside="onInteractOutside"
       :class="cn('z-50 min-w-32 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md duration-[var(--duration-fast)] ease-[var(--ease-enter)] data-[state=closed]:ease-[var(--ease-exit)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[side=bottom]:slide-out-to-bottom-2 data-[side=left]:slide-out-to-left-2 data-[side=right]:slide-out-to-right-2 data-[side=top]:slide-out-to-top-2', props.class)"
     >
       <slot />

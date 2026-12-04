@@ -611,6 +611,8 @@ function cancelBrowserPicker() {
                 :wrap="fetchingTasks || fetchingRoom"
               >
                 <Button
+                  data-guide="fetch-task"
+                  data-guide-action
                   size="sm"
                   variant="outline"
                   class="min-w-[92px]"
@@ -772,6 +774,8 @@ function cancelBrowserPicker() {
              进行中文案更短，不锁宽按钮会先缩一下、完成后再弹回去。 -->
         <div class="flex items-center gap-2">
           <Button
+            data-guide="save-config"
+            data-guide-action
             size="sm"
             class="min-w-[80px]"
             :disabled="busy !== null"
@@ -780,6 +784,7 @@ function cancelBrowserPicker() {
             {{ busy === "save" ? "保存中…" : "保存配置" }}
           </Button>
           <Button
+            data-guide="import-config"
             size="sm"
             variant="outline"
             class="min-w-[80px]"
@@ -789,6 +794,7 @@ function cancelBrowserPicker() {
             {{ busy === "import" ? "导入中…" : "导入配置" }}
           </Button>
           <Button
+            data-guide="export-config"
             size="sm"
             variant="outline"
             class="min-w-[80px]"

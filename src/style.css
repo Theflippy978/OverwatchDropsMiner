@@ -674,3 +674,340 @@ button:not([role="menuitem"]):not(:disabled),
   scrollbar-color: color-mix(in oklab, var(--color-muted-foreground) 80%, transparent)
     transparent;
 }
+
+/* ---- 浮层引导气泡（driver.js）----
+   driver.css 自带的是一套独立的硬编码视觉（白底 #fff / 深灰字 / 5px 圆角 /
+   灰边按钮 / 400ms 默认淡入），与本项目令牌体系完全脱节：切到暗色时气泡
+   仍是白底、按钮仍是灰边，像贴上去的另一款软件。这里把它的表面属性全部
+   改用 @theme 令牌，与 Dialog / 卡片的视觉语言对齐——颜色随深浅主题自动
+   切换，圆角与动效也走同一套 token。
+
+   覆盖规则必须写在无 layer 的普通声明里：driver.css 由依赖包引入、其类
+   选择器优先级与本处相同，靠「后声明者胜」生效；若放进 @layer，反而会被
+   无 layer 的 driver.css 盖回去。 */
+.driver-popover {
+  font-family: inherit;
+  color: var(--color-popover-foreground);
+  background-color: var(--color-popover);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  /* 250px 而不是 driver 默认的 300px：弹窗内引导时气泡要在 560px 宽的
+     扫码框里避开高亮元素，300px 会把弹窗撑出滚动条（实测截图里气泡
+     右侧出现一条突兀的滑块）。250px 仍容得下两行说明。 */
+  min-width: 220px;
+  max-width: 250px;
+  padding: 12px;
+  box-shadow:
+    0 10px 15px -3px rgb(0 0 0 / 0.1),
+    0 4px 6px -4px rgb(0 0 0 / 0.1);
+  animation: animate-fade-in var(--duration-normal) var(--ease-enter);
+}
+
+.driver-popover-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.driver-popover-description {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-muted-foreground);
+}
+
+.driver-popover-footer {
+  margin-top: 12px;
+}
+
+.driver-popover-progress-text {
+  font-size: 12px;
+  color: var(--color-muted-foreground);
+}
+
+.driver-popover-close-btn,
+.driver-popover-footer-btn {
+  color: var(--color-foreground);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-input);
+  border-radius: var(--radius-md);
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  transition:
+    background-color var(--duration-fast) var(--ease-inout),
+    border-color var(--duration-fast) var(--ease-inout);
+}
+
+.driver-popover-close-btn {
+  border: none;
+  background: none;
+  color: var(--color-muted-foreground);
+}
+
+/* 「下一步 / 完成」是主操作，用 primary 填充色；「上一步 / 跳过」是次要
+   操作，用描边。层级与项目 Button 的 default / outline 两个 variant 一致。 */
+.driver-popover-next-btn {
+  color: var(--color-primary-foreground);
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.driver-popover-next-btn:hover,
+.driver-popover-next-btn:focus-visible {
+  color: var(--color-primary-foreground);
+  background-color: color-mix(in oklab, var(--color-primary) 85%, transparent);
+}
+
+.driver-popover-close-btn:hover,
+.driver-popover-close-btn:focus-visible,
+.driver-popover-prev-btn:hover,
+.driver-popover-prev-btn:focus-visible {
+  color: var(--color-foreground);
+  background-color: var(--color-accent);
+}
+
+/* 弹窗打开、或嗅探正在跑（「捕获中…」）时，整块 driver 遮罩藏掉：
+   锚点可能已经不在原处，overlay 的 evenodd 洞会留在旧位置，露出
+   一块没遮罩的矩形；而且这时候用户该操作的是弹窗，不是被引导的界面。 */
+body.guide-suspended .driver-overlay {
+  display: none;
+}
+
+/* 只有动作步骤（data-guide-action）的锚点可点。说明步骤的高亮只是指给人看，
+   放开 pointer-events 会让用户误点被指的功能（例如引导「检查更新」时
+   真去点检查更新），动作步骤才需要用户真的按下去。 */
+.driver-active-element:not([data-guide-action]) {
+  pointer-events: none !important;
+}
+
+/* 锚点消失时 driver 会把气泡挂到视口中心的 dummy 元素上（半透明悬空）。
+   第②步点完「扫码登录」正是这种状态，这里直接藏掉：扫码期间唯一引导
+   是扫码弹窗内的固定条，不让一个半透明气泡飘在屏幕中间。 */
+.driver-popover.driver-popover-waiting {
+  display: none;
+}
+
+/* 箭头用 driver 自己的 .driver-popover-arrow：它的 left/top 由 driver 按
+   锚点中心算好并钳制在气泡范围内，气泡因视口边界被水平推开时箭头仍指准锚点。
+   旧实现把它 display:none、改用 ::after 死钉 50%，popover 一偏移就对不准；
+   而且 10px 方块 rotate(45deg) 的斜边在 125% 缩放下锯齿明显。
+   border 三角形（driver 原生做法）边缘平滑，这里只把实色边换成 popover 背景色，
+   并稍微加大到 6px。选择器带 .driver-popover 前缀提高特异性，避免被
+   driver.css 的默认 #fff 覆盖（两份 CSS 的加载顺序不由我们控制）。 */
+.driver-popover .driver-popover-arrow {
+  border-width: 6px;
+}
+
+/* 实色边在「气泡本体」的反方向，尖端因此指向锚点；其余三边保持 driver 的透明。 */
+.driver-popover .driver-popover-arrow-side-top {
+  border-top-color: var(--color-popover);
+}
+
+.driver-popover .driver-popover-arrow-side-bottom {
+  border-bottom-color: var(--color-popover);
+}
+
+.driver-popover .driver-popover-arrow-side-left {
+  border-left-color: var(--color-popover);
+}
+
+.driver-popover .driver-popover-arrow-side-right {
+  border-right-color: var(--color-popover);
+}
+
+/* 扫码期间的引导提示：浮层挂在扫码弹窗右侧、垂直居中。
+   弹窗是居中的 448px（max-w-md），50% + 248px 正好落在它右边缘外 24px；
+   窗口最小 1030px 时右侧还剩约 270px，放得下 220px 的气泡。
+   左侧小尖角指向弹窗，表明这段提示说的是弹窗里的二维码。 */
+.guide-qr-hint {
+  position: fixed;
+  left: calc(50% + 248px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1000000001;
+  box-sizing: border-box;
+  width: 220px;
+  padding: 12px 14px;
+  color: var(--color-popover-foreground);
+  background-color: var(--color-popover);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 10px 15px -3px rgb(0 0 0 / 0.1),
+    0 4px 6px -4px rgb(0 0 0 / 0.1);
+  font-size: 13px;
+  line-height: 1.5;
+  animation: animate-fade-in var(--duration-normal) var(--ease-enter);
+}
+
+.guide-qr-hint::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  background: var(--color-popover);
+  border-left: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  transform: rotate(45deg);
+}
+
+/* 引导结束后的进阶询问：与引导气泡同款视觉，固定在标题栏下方右上角。
+   不用全屏遮罩 —— 引导刚结束时突然压满屏太突兀，这里只占一角。 */
+.guide-ask {
+  position: fixed;
+  top: 48px;
+  right: 12px;
+  z-index: 1000000001;
+  box-sizing: border-box;
+  width: 280px;
+  padding: 14px;
+  color: var(--color-popover-foreground);
+  background-color: var(--color-popover);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 10px 15px -3px rgb(0 0 0 / 0.1),
+    0 4px 6px -4px rgb(0 0 0 / 0.1);
+  animation: animate-fade-in var(--duration-normal) var(--ease-enter);
+}
+
+.guide-ask-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.guide-ask-desc {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-muted-foreground);
+}
+
+.guide-ask-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.guide-ask-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-inout),
+    border-color var(--duration-fast) var(--ease-inout);
+}
+
+.guide-ask-btn-primary {
+  color: var(--color-primary-foreground);
+  background-color: var(--color-primary);
+  border: 1px solid var(--color-primary);
+}
+
+.guide-ask-btn-primary:hover {
+  background-color: color-mix(in oklab, var(--color-primary) 85%, transparent);
+}
+
+.guide-ask-btn-ghost {
+  color: var(--color-foreground);
+  background-color: var(--color-background);
+  border: 1px solid var(--color-input);
+}
+
+.guide-ask-btn-ghost:hover {
+  background-color: var(--color-accent);
+}
+
+/* ---- 动作步骤的点击演示：一个真实 SVG 指针从引导气泡内部起飞、滑到锚点
+   右内侧，按下瞬间在落点扩散一圈实心涟漪。
+
+   指针是全局单例（挂在 body 上），坐标由 guide.ts 用 Web Animations API
+   每步重算 —— 纯 CSS 关键帧读不到气泡位置，而起点必须在气泡内部。
+
+   涟漪留在伪元素上：它相对锚点定位，currentColor 自动继承按钮文字色
+   （浅色按钮上是深涟漪、红色「启动挂宝」上是白涟漪），不用逐按钮配色。
+   overflow:hidden 把涟漪裁在按钮内 —— 否则深色涟漪扩到按钮外会消失在
+   深色背景上，看起来像按钮缺了一块。
+
+   为什么涟漪用伪元素而不是真 DOM：纯装饰，不该进无障碍树、不该挡点击。 */
+
+[data-guide-action].driver-active-element {
+  position: relative;
+  overflow: hidden;
+}
+
+[data-guide-action].driver-active-element::before {
+  content: "";
+  position: absolute;
+  /* translate(-50%,-50%) 让 left/top 成为圆心，圆心落在锚点右内侧 10px。 */
+  left: calc(100% - 10px);
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: currentColor;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.5);
+  /* 与指针共用时间轴：0~23.75% 等指针飞过来，24% 按下瞬间才出现。
+     1.6s 必须与 guide.ts 的 POINTER_DURATION 同值，改一处要同步另一处。 */
+  animation: guide-ripple-tap 1.6s linear infinite;
+}
+
+@keyframes guide-ripple-tap {
+  0%,
+  23.75% {
+    transform: translate(-50%, -50%) scale(0.5);
+    opacity: 0;
+  }
+  24% {
+    opacity: 0.24;
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.3, 1);
+  }
+  34% {
+    transform: translate(-50%, -50%) scale(0.72);
+    opacity: 0.24;
+  }
+  52% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+
+/* 指针挂在 body 上，z-index 高于 driver 气泡（1000000000）：要压在气泡之上飞过。
+   transform-origin 在 0 0，因为 SVG 内把路径平移过，元素左上角就是箭头尖端。 */
+.guide-pointer {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+  transform-origin: 0 0;
+  z-index: 1000000002;
+  opacity: 0;
+  filter:
+    drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.55))
+    drop-shadow(0 0 1px rgb(0 0 0 / 0.4));
+}
+
+/* Windows 光标配色：白填充 + 近黑描边。描边 1.4 在 28px 下约 1.6px，
+   再粗就不像系统光标了。 */
+.guide-pointer path {
+  fill: #fff;
+  stroke: #111;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
